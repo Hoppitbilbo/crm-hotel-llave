@@ -1,106 +1,114 @@
-# Llave · versione server (Hostinger)
+# Llave · versión servidor (Hostinger)
 
-Gestionale per hotel a ore e centri massaggi. Un solo processo Node.js con dentro le API, l'interfaccia web e un database SQLite. Gira su un server Hostinger (VPS oppure hosting Node.js) e ha un indirizzo fisso, per esempio `https://llave.tuodominio.com`. La reception e le pulizie lo aprono da qualsiasi telefono o tablet.
+*Español · [Italiano](README.it.md)*
 
-- **Accesso con utente e password.** Tre ruoli: amministrazione, reception, pulizie. Chi ha il ruolo pulizie, dopo l'accesso, vede solo l'app delle pulizie.
-- **Nessuna dipendenza a runtime.** Usa solo Node ≥ 22.13: il database è `node:sqlite`, le password sono scrypt di `node:crypto`. `npm install` serve solo per compilare.
-- **Leggero.** Le pagine sono compresse in brotli all'avvio: tutta l'app della reception pesa circa 20 KB in rete. Il JSON delle API è compresso (il tablero passa da 5,8 KB a 1,2 KB) e i file non modificati non vengono riscaricati (risposta 304). Con lo schermo spento o l'app in un'altra scheda non interroga il server.
-- **Occupa poco spazio.** Il telefono riduce le foto a 1024 px in WEBP (JPG su Safari): circa 60–120 KB invece di 3–5 MB. Le foto delle pulizie concluse da più di 60 giorni senza segnalazioni aperte si cancellano da sole (setting `fotos_dias`), e lo spazio torna al disco. I backup giornalieri sono compressi con gzip: il database demo con 60 giorni di attività (circa 1.100 turni e 1.600 pagamenti) occupa 1,3 MB, e 260 KB compresso.
-- **Si installa come app.** Dal telefono: menu del browser → "Aggiungi a schermata Home".
+Sistema de gestión para hoteles por horas y centros de masajes. Un solo proceso Node.js que contiene la API, la interfaz web y una base de datos SQLite. Funciona en un servidor Hostinger (VPS o hosting Node.js) y tiene una dirección fija, por ejemplo `https://llave.tudominio.com`. Recepción y limpieza lo abren desde cualquier celular o tablet.
 
-## Moduli: SUNAT e RENIEC
+- **Acceso con usuario y contraseña.** Tres roles: administración, recepción y limpieza. Quien tiene el rol de limpieza, al ingresar, ve solo la app de limpieza.
+- **Sin dependencias en ejecución.** Solo necesita Node ≥ 22.13: la base de datos es `node:sqlite` y las contraseñas usan scrypt de `node:crypto`. `npm install` sirve solo para compilar.
+- **Liviano.** Las páginas se comprimen con brotli al arrancar: toda la app de recepción pesa unos 20 KB en la red. El JSON de la API va comprimido (el tablero pasa de 5,8 KB a 1,2 KB) y los archivos sin cambios no se vuelven a descargar (respuesta 304). Con la pantalla apagada o la app en otra pestaña no consulta el servidor.
+- **Ocupa poco espacio.** El celular reduce las fotos a 1024 px en WEBP (JPG en Safari): unos 60–120 KB en vez de 3–5 MB. Las fotos de limpiezas terminadas hace más de 60 días y sin reportes abiertos se borran solas (ajuste `fotos_dias`) y el espacio vuelve al disco. Las copias de seguridad diarias van comprimidas con gzip: la base de prueba con 60 días de actividad (unos 1.100 turnos y 1.600 pagos) ocupa 1,3 MB, y 260 KB comprimida.
+- **Se instala como app.** Desde el celular: menú del navegador → "Agregar a pantalla de inicio".
 
-Non tutti gli hotel vogliono che Llave emetta i comprobantes: molti hanno un contador esterno. Per questo SUNAT e RENIEC sono due interruttori indipendenti nel file `.env`, da scegliere durante l'installazione. Il programma è uno solo per tutte e quattro le combinazioni.
+![Tablero de recepción](docs/capturas/tablero.jpg)
 
-| | `LLAVE_SUNAT=1` (predefinito) | `LLAVE_SUNAT=0` |
+## Módulos: SUNAT y RENIEC
+
+No todos los hoteles quieren que Llave emita los comprobantes: muchos tienen un contador externo. Por eso SUNAT y RENIEC son dos interruptores independientes en el archivo `.env`, que se eligen al instalar. El programa es uno solo para las cuatro combinaciones.
+
+| | `LLAVE_SUNAT=1` (predeterminado) | `LLAVE_SUNAT=0` |
 |---|---|---|
-| Incasso | Emette boleta o factura (serie, IGV, RUC, limite S/ 700) | Registra solo il pagamento e il metodo |
-| Comprobante | Numerato e inviato al PSE | Campo facoltativo "N° di boleta o factura fatta a parte" |
-| Scheda Comprobantes, annullo, PSE | Sì | No (la scheda resta solo se c'è uno storico) |
-| Cassa, report Hoy, audit | Sì | Sì, uguali |
+| Cobro | Emite boleta o factura (serie, IGV, RUC, límite S/ 700) | Solo registra el pago y el medio |
+| Comprobante | Numerado y enviado al PSE | Campo opcional "N° de boleta o factura hecha aparte" |
+| Pestaña Comprobantes, anulación, PSE | Sí | No (la pestaña queda solo si hay historial) |
+| Caja, reporte Hoy, registro | Sí | Sí, iguales |
 
-| | `LLAVE_RENIEC=1` | `LLAVE_RENIEC=0` (predefinito) |
+| | `LLAVE_RENIEC=1` | `LLAVE_RENIEC=0` (predeterminado) |
 |---|---|---|
-| Nome dal DNI | Si compila da solo (serve `DECOLECTA_TOKEN`) | Si scrive a mano |
+| Nombre desde el DNI | Se completa solo (necesita `DECOLECTA_TOKEN`) | Se escribe a mano |
 
-**Regole, prese da *Designing Data-Intensive Applications*:**
-- **Un solo punto di decisione** (cap. 1, semplicità). L'incasso passa sempre da `src/billing.ts`. Le rotte di un modulo spento rispondono 404 "Módulo … desactivado". Nell'interfaccia decidono `billing()`, `receiptBlock()` e `lookupDni()`.
-- **I dati durano più del codice** (cap. 4). Un interruttore cambia solo le scritture nuove: i comprobantes emessi quando SUNAT era attivo restano consultabili. Il numero esterno è una colonna nuova nullable (`payments.external_ref`, migrazione v2), quindi nessun dato vecchio viene riscritto.
-- **La coda si svuota fino in fondo** (cap. 11). Se si spegne SUNAT con comprobantes già numerati e in attesa, il server continua a inviarli e lo segnala all'avvio. Non si possono più annullare da Llave: per le note di credito servirà il sistema del contador o riattivare il modulo.
-- **Configurazione prevedibile** (cap. 1, operabilità). Valori diversi da `0`/`1`, oppure `LLAVE_RENIEC=1` senza token, fermano l'avvio con un messaggio chiaro. Il log di avvio dice quali moduli sono attivi.
+**Reglas, tomadas de *Designing Data-Intensive Applications*:**
+- **Un solo punto de decisión** (cap. 1, simplicidad). El cobro pasa siempre por `src/billing.ts`. Las rutas de un módulo desactivado responden 404 "Módulo … desactivado". En la interfaz deciden `billing()`, `receiptBlock()` y `lookupDni()`.
+- **Los datos duran más que el código** (cap. 4). Un interruptor cambia solo las escrituras nuevas: los comprobantes emitidos con SUNAT activo siguen consultables. El número externo es una columna nueva que admite vacío (`payments.external_ref`, migración v2), así que ningún dato antiguo se reescribe.
+- **La cola se vacía hasta el final** (cap. 11). Si se desactiva SUNAT con comprobantes ya numerados y pendientes, el servidor los sigue enviando y lo avisa al arrancar. Ya no se pueden anular desde Llave: para las notas de crédito hará falta el sistema del contador o reactivar el módulo.
+- **Configuración predecible** (cap. 1, operabilidad). Valores distintos de `0`/`1`, o `LLAVE_RENIEC=1` sin token, detienen el arranque con un mensaje claro. El registro de arranque indica qué módulos están activos.
 
-**Nota:** con SUNAT spento l'obbligo di emettere i comprobantes resta all'hotel, che li fa con l'altro sistema. Llave registra solo il riferimento.
+**Nota:** con SUNAT desactivado la obligación de emitir los comprobantes sigue siendo del hotel, que los hace con el otro sistema. Llave solo registra la referencia.
 
-## Análisis (business intelligence)
+## Análisis (inteligencia de negocio)
 
-Scheda **Análisis**, solo per l'amministrazione. Si sceglie un periodo (7, 30 o 90 giorni, questo mese, il mese scorso, 12 mesi, oppure date libere fino a 366 giorni). Ogni numero viene confrontato con il periodo precedente della stessa durata.
+Pestaña **Análisis**, solo para administración. Se elige un periodo (7, 30 o 90 días, este mes, el mes anterior, 12 meses, o fechas libres de hasta 366 días). Cada número se compara con el periodo anterior de la misma duración.
 
-| Parte | Cosa mostra |
+| Parte | Qué muestra |
 |---|---|
-| Indicatori | incassi, gastos (registrati + streaming ripartito), risultato, turni, ticket medio, occupazione, vendita di prodotti, IGV |
-| Problemi | differenze di cassa, pulizie senza turno, tempo extra condonato, comprobantes rifiutati o in attesa, pulizie oltre il limite, punti critici della checklist saltati, incidenze aperte da più di 2 giorni, streaming da rinnovare |
-| Suggerimenti | ore e giorni deboli (promozioni), ora di punta, stanze poco usate rispetto alle altre del loro tipo, stanze con guasti ripetuti, prodotti da riordinare o che non si vendono, tariffa intermedia se molti turni sforano, addetta con molti punti saltati, troppo contante, gastos alti, quanto mettere da parte per l'IGV |
-| Grafici | incassi per giorno (per settimana oltre 62 giorni) con la media, incassi e gastos accumulati, turni per giorno, mappa di calore giorno × ora, metodi di pagamento, prodotti, stanze, pulizia per persona rispetto al limite, gastos per categoria, incidenze |
-| Tabelle | tariffe, imposte, chiusure di cassa con differenze, gastos registrati. Ogni grafico ha anche **Ver tabla** con gli stessi numeri |
+| Indicadores | ingresos, gastos (registrados + streaming prorrateado), resultado, turnos, ticket medio, ocupación, venta de productos, IGV |
+| Problemas | diferencias de caja, limpiezas sin turno, tiempo extra condonado, comprobantes rechazados o pendientes, limpiezas fuera de la meta, puntos críticos del checklist sin hacer, incidencias abiertas hace más de 2 días, streaming por renovar |
+| Sugerencias | horas y días flojos (promociones), hora pico, habitaciones poco usadas frente a las de su tipo, habitaciones con fallas repetidas, productos por reponer o que no se venden, tarifa intermedia si muchos turnos se pasan del tiempo, personal con muchos puntos sin hacer, demasiado efectivo, gastos altos, cuánto reservar para el IGV |
+| Gráficos | ingresos por día (por semana con más de 62 días) con el promedio, ingresos y gastos acumulados, turnos por día, mapa de calor día × hora, medios de pago, productos, habitaciones, limpieza por persona frente a la meta, gastos por categoría, incidencias |
+| Tablas | tarifas, impuestos, cierres de caja con diferencias, gastos registrados. Cada gráfico tiene además **Ver tabla** con los mismos números |
 
-I suggerimenti sono regole semplici, e ognuna scrive il numero su cui si basa: non c'è intelligenza artificiale e non escono dati dal server.
+Las sugerencias son reglas simples y cada una indica el número en que se basa: no hay inteligencia artificial y ningún dato sale del servidor.
 
-**Gastos.** Le uscite che Llave non vede da solo (insumos, lavandería, luz/agua/internet, personale, manutenzione, affitto, tasse, altro) si registrano con **+ Registrar gasto**. Se si spunta "Con factura", l'IGV di quella spesa si conta come credito fiscale stimato. Un gasto cancellato resta scritto nel Registro. I gastos non toccano la cassa: se si paga un fornitore dal cassetto, la differenza va spiegata alla chiusura.
+![Resumen del análisis](docs/capturas/analisis-resumen.jpg)
 
-**Esportazione.**
-- **Excel con gráficos**: un file `.xlsx` con 14–15 fogli (Resumen, Por día, Por hora, Pagos, Ventas, Turnos, Productos, Habitaciones, Tarifas, Limpiezas, Incidencias, Caja, Gastos, Comprobantes se ci sono, Alertas) e 5 grafici nativi di Excel. Gli importi sono numeri in soles, quindi si possono sommare e filtrare.
-- **CSV**: un foglio per volta, in UTF-8 per Excel. Il testo che Excel eseguirebbe come formula (`=`, `+`, `-`, `@`) viene neutralizzato.
-- I dati personali degli ospiti non si esportano mai, solo il loro numero. Il foglio Comprobantes contiene il documento del cliente, perché serve al contador.
+![Gráficos del análisis](docs/capturas/analisis-graficos.jpg)
 
-**IGV.** Con SUNAT attivo si calcola dai comprobantes (le note di credito sottraggono, quelli rifiutati non contano). Con SUNAT spento è una stima dagli incassi: tutto gravato tranne i prodotti esonerati. È solo un orientamento: il calcolo ufficiale lo fa il contador.
+**Gastos.** Los egresos que Llave no ve por sí solo (insumos, lavandería, luz/agua/internet, personal, mantenimiento, alquiler, impuestos, otros) se registran con **+ Registrar gasto**. Si se marca "Con factura", el IGV de ese gasto cuenta como crédito fiscal estimado. Un gasto borrado queda anotado en el Registro. Los gastos no tocan la caja: si se le paga a un proveedor con dinero del cajón, la diferencia se explica en el cierre.
 
-**Scelte di progetto** (DDIA cap. 3 "Transaction Processing or Analytics?", cap. 7):
-- **Nessun data warehouse separato.** Il libro nota che le aziende piccole hanno pochi dati, "abbastanza da interrogarli in un database SQL normale". Un hotel produce qualche migliaia di righe l'anno: le analisi leggono lo stesso SQLite, solo in lettura (30 giorni in circa 15 ms, Excel di un anno in meno di 0,1 s con i dati demo).
-- **Fatti grezzi, aggregati al momento.** Pagamenti, vendite, turni, pulizie e gastos sono la tabella dei fatti; giorno e ora del Perù, stanza, tariffa, prodotto, persona e metodo sono le dimensioni (schema a stella). Non ci sono tabelle riassuntive da tenere allineate: il libro avverte che i cubi precalcolati tolgono flessibilità e vanno usati solo per velocità, e qui non serve.
-- **Numeri coerenti tra loro.** Tutte le query di una richiesta girano di fila senza attese, quindi nessuna scrittura si infila in mezzo. È la stessa garanzia che il libro chiede per le letture lunghe (snapshot, cap. 7). Lo smoke test controlla che serie giornaliera, mappa di calore e metodi di pagamento sommino gli stessi totali.
-- **Il periodo massimo (366 giorni) limita il carico di una richiesta.** L'export è l'"extract" dell'ETL: il foglio Excel del contador diventa il suo magazzino dati.
-- **Migrazione v3 compatibile.** Si aggiungono una tabella nuova (`expenses`) e tre indici per data; nessun dato esistente viene toccato.
+**Exportación.**
+- **Excel con gráficos**: un archivo `.xlsx` con 14–15 hojas (Resumen, Por día, Por hora, Pagos, Ventas, Turnos, Productos, Habitaciones, Tarifas, Limpiezas, Incidencias, Caja, Gastos, Comprobantes si los hay, Alertas) y 5 gráficos nativos de Excel. Los montos son números en soles, así que se pueden sumar y filtrar.
+- **CSV**: una hoja a la vez, en UTF-8 para Excel. El texto que Excel ejecutaría como fórmula (`=`, `+`, `-`, `@`) se neutraliza.
+- Los datos personales de los huéspedes nunca se exportan, solo su número. La hoja Comprobantes incluye el documento del cliente, porque el contador lo necesita.
 
-Il modulo dell'interfaccia (`public/static/analisis.js`, senza librerie) si scarica solo quando un amministratore apre la scheda.
+**IGV.** Con SUNAT activo se calcula desde los comprobantes (las notas de crédito restan, los rechazados no cuentan). Con SUNAT desactivado es una estimación desde los cobros: todo gravado salvo los productos exonerados. Es solo una orientación: el cálculo oficial lo hace el contador.
 
-## Struttura
+**Decisiones de diseño** (DDIA cap. 3 "Transaction Processing or Analytics?", cap. 7):
+- **Sin data warehouse aparte.** El libro señala que las empresas pequeñas tienen pocos datos, "lo bastante pocos para consultarlos en una base SQL normal". Un hotel genera algunos miles de filas al año: el análisis lee el mismo SQLite, solo en lectura (30 días en unos 15 ms, el Excel de un año en menos de 0,1 s con los datos de prueba).
+- **Hechos sin resumir, agregados al momento.** Pagos, ventas, turnos, limpiezas y gastos son la tabla de hechos; día y hora del Perú, habitación, tarifa, producto, persona y medio de pago son las dimensiones (esquema en estrella). No hay tablas resumen que mantener sincronizadas: el libro advierte que los cubos precalculados quitan flexibilidad y conviene usarlos solo por velocidad, y aquí no hace falta.
+- **Números coherentes entre sí.** Todas las consultas de una petición se ejecutan seguidas, sin esperas, así que ninguna escritura se mete en medio. Es la misma garantía que el libro pide para las lecturas largas (snapshot, cap. 7). La prueba de humo comprueba que la serie diaria, el mapa de calor y los medios de pago sumen los mismos totales.
+- **El periodo máximo (366 días) limita la carga de una petición.** La exportación es la "E" (extract) del ETL: la hoja de Excel del contador se vuelve su almacén de datos.
+- **Migración v3 compatible.** Se agregan una tabla nueva (`expenses`) y tres índices por fecha; ningún dato existente se toca.
 
-- `src/server.ts`: server HTTP. File statici precompressi, API, coda SUNAT ogni 4 s, manutenzione e backup giornalieri.
-- `src/hotel.ts`: sessioni, login, router delle API. Ogni modifica è una transazione: va a buon fine per intero oppure non lascia traccia.
-- `src/users.ts`: gestione utenti (solo amministratore) e cambio della propria password.
-- `src/billing.ts`: l'incasso. È l'unico punto che decide se emettere un comprobante (SUNAT) o registrare solo il pagamento.
-- `src/rooms.ts`, `cash.ts`, `pos.ts`, `sunat.ts`, `cleaning.ts`, `streaming.ts`, `report.ts`: le funzioni del gestionale.
-- `src/analytics.ts`: análisis, problemi, suggerimenti ed esportazione. `src/expenses.ts`: gastos. `src/xlsx.ts`: CSV ed Excel con grafici, senza dipendenze.
-- `src/db.ts`: schema con versione (`PRAGMA user_version`). Le modifiche future si aggiungono in fondo a `MIGRATIONS`.
-- `public/`: interfaccia (HTML, CSS e JS senza framework).
-- `data/` (o `LLAVE_DATA_DIR`): `llave.db` e `backups/llave-AAAA-MM-GG.db.gz`.
+El módulo de la interfaz (`public/static/analisis.js`, sin librerías) se descarga solo cuando un administrador abre la pestaña.
 
-## Primo avvio in locale
+## Estructura
+
+- `src/server.ts`: servidor HTTP. Archivos estáticos precomprimidos, API, cola SUNAT cada 4 s, mantenimiento y copias de seguridad diarias.
+- `src/hotel.ts`: sesiones, inicio de sesión, enrutador de la API. Cada cambio es una transacción: se completa entero o no deja rastro.
+- `src/users.ts`: gestión de usuarios (solo administrador) y cambio de la propia contraseña.
+- `src/billing.ts`: el cobro. Es el único punto que decide si se emite un comprobante (SUNAT) o se registra solo el pago.
+- `src/rooms.ts`, `cash.ts`, `pos.ts`, `sunat.ts`, `cleaning.ts`, `streaming.ts`, `report.ts`: las funciones del sistema.
+- `src/analytics.ts`: análisis, problemas, sugerencias y exportación. `src/expenses.ts`: gastos. `src/xlsx.ts`: CSV y Excel con gráficos, sin dependencias.
+- `src/db.ts`: esquema con versión (`PRAGMA user_version`). Los cambios futuros se agregan al final de `MIGRATIONS`.
+- `public/`: interfaz (HTML, CSS y JS sin frameworks).
+- `data/` (o `LLAVE_DATA_DIR`): `llave.db` y `backups/llave-AAAA-MM-DD.db.gz`.
+
+## Primer arranque en local
 
 ```bash
 npm install
-cp .env.example .env      # poi compila LLAVE_KEY (openssl rand -hex 32) e LLAVE_ADMIN_PASSWORD
+cp .env.example .env      # luego completa LLAVE_KEY (openssl rand -hex 32) y LLAVE_ADMIN_PASSWORD
 npm run build
 npm start                 # http://localhost:3000
 ```
 
-Per provare con dati di prova: `LLAVE_DEMO=1` su un database nuovo. Gli utenti di prova sono `rosa` / `rosa1234` (amministrazione), `carla` / `carla1234` (reception), `doris` / `doris1234` e `juana` / `juana1234` (pulizie).
+Para probar con datos de prueba: `LLAVE_DEMO=1` sobre una base nueva. Los usuarios de prueba son `rosa` / `rosa1234` (administración), `carla` / `carla1234` (recepción), `doris` / `doris1234` y `juana` / `juana1234` (limpieza).
 
-## Pubblicare su Hostinger
+## Publicar en Hostinger
 
-### A. VPS Hostinger (consigliato)
+### A. VPS de Hostinger (recomendado)
 
-È l'opzione più semplice da gestire: il database resta in una cartella fissa e un aggiornamento non lo tocca.
+Es la opción más simple de mantener: la base de datos queda en una carpeta fija y una actualización no la toca.
 
 ```bash
-# sul VPS (Ubuntu), una volta sola
+# en el VPS (Ubuntu), una sola vez
 curl -fsSL https://deb.nodesource.com/setup_22.x | sudo bash -
 sudo apt install -y nodejs caddy
 sudo useradd -m -s /bin/bash llave
 sudo -u llave mkdir -p /home/llave/app /home/llave/data
 ```
 
-Copia la cartella del progetto in `/home/llave/app` (senza `node_modules`, `dist` e `data`), per esempio con `scp` o `git clone`. Poi:
+Copia la carpeta del proyecto en `/home/llave/app` (sin `node_modules`, `dist` ni `data`), por ejemplo con `scp` o `git clone`. Luego:
 
 ```bash
 cd /home/llave/app
@@ -108,7 +116,7 @@ sudo -u llave cp .env.example .env && sudo -u llave nano .env   # LLAVE_KEY, LLA
 sudo -u llave npm ci && sudo -u llave npm run build
 ```
 
-Servizio che riparte da solo, `/etc/systemd/system/llave.service`:
+Servicio que se reinicia solo, `/etc/systemd/system/llave.service`:
 
 ```ini
 [Unit]
@@ -125,10 +133,10 @@ Restart=always
 WantedBy=multi-user.target
 ```
 
-HTTPS automatico con Caddy, `/etc/caddy/Caddyfile` (il dominio deve già puntare all'IP del VPS):
+HTTPS automático con Caddy, `/etc/caddy/Caddyfile` (el dominio ya debe apuntar a la IP del VPS):
 
 ```
-llave.tuodominio.com {
+llave.tudominio.com {
     reverse_proxy 127.0.0.1:3000
 }
 ```
@@ -136,44 +144,48 @@ llave.tuodominio.com {
 ```bash
 sudo systemctl enable --now llave
 sudo systemctl reload caddy
-journalctl -u llave -f        # log: al primo avvio scrive "Base nueva: entra con el usuario «admin»"
+journalctl -u llave -f        # registro: en el primer arranque escribe "Base nueva: entra con el usuario «admin»"
 ```
 
-Per aggiornare: copia i file nuovi, poi `npm ci && npm run build && sudo systemctl restart llave`.
+Para actualizar: haz antes una copia de la base de datos, copia los archivos nuevos y luego `npm ci && npm run build && sudo systemctl restart llave`. La base se actualiza sola al arrancar; después, una versión anterior de Llave ya no arranca con ella.
 
-### B. Hosting Node.js di Hostinger (piani Business / Cloud)
+### B. Hosting Node.js de Hostinger (planes Business / Cloud)
 
-Nel pannello hPanel: *Websites → Add website → Node.js app*. Carica la cartella (zip o GitHub), poi:
+En hPanel: *Websites → Add website → Node.js app*. Sube la carpeta (zip o GitHub) y luego:
 
-- Versione Node: **22.x** o superiore (serve almeno 22.13 per `node:sqlite`).
+- Versión de Node: **22.x** o superior (hace falta al menos 22.13 por `node:sqlite`).
 - Build: `npm run build`. Start: `npm start`.
-- Variabili d'ambiente: le stesse di `.env.example`. `PORT` la imposta Hostinger: non definirla.
-- `LLAVE_DATA_DIR`: un percorso assoluto **fuori** dalla cartella dell'app, per esempio `/home/uXXXXXXX/llave-data`.
+- Variables de entorno: las mismas de `.env.example`. `PORT` la define Hostinger: no la pongas.
+- `LLAVE_DATA_DIR`: una ruta absoluta **fuera** de la carpeta de la app, por ejemplo `/home/uXXXXXXX/llave-data`.
 
-**Da controllare prima di usarlo con dati veri:** dopo un secondo deploy, verifica che gli utenti creati e i turni ci siano ancora. Se la cartella dei dati viene cancellata a ogni deploy, usa il VPS.
+**Revisar antes de usarlo con datos reales:** después de un segundo despliegue, verifica que los usuarios creados y los turnos sigan ahí. Si la carpeta de datos se borra en cada despliegue, usa el VPS.
 
-## Utenti
+## Usuarios
 
-1. Entra con l'amministratore di `LLAVE_ADMIN_USER` / `LLAVE_ADMIN_PASSWORD`.
-2. Menu in alto a destra → **Cambiar contraseña**.
-3. Scheda **Usuarios** → **+ Nuevo usuario**: nome, utente (minuscole, senza spazi), password di almeno 8 caratteri, ruolo.
-4. Per togliere l'accesso a qualcuno: **Editar** → togli "Puede entrar". Le sue sessioni aperte si chiudono subito.
+1. Ingresa con el administrador de `LLAVE_ADMIN_USER` / `LLAVE_ADMIN_PASSWORD`.
+2. Menú arriba a la derecha → **Cambiar contraseña**.
+3. Pestaña **Usuarios** → **+ Nuevo usuario**: nombre, usuario (minúsculas, sin espacios), contraseña de al menos 8 caracteres, rol.
+4. Para quitarle el acceso a alguien: **Editar** → desmarca "Puede entrar". Sus sesiones abiertas se cierran de inmediato.
 
-Le azioni sensibili (condonare il tempo extra, annullare un comprobante, sbloccare una stanza) chiedono la password di un amministratore. Dopo 5 tentativi sbagliati sullo stesso utente, o 10 dallo stesso indirizzo, l'accesso si blocca per 60 secondi.
+Las acciones sensibles (condonar tiempo extra, anular un comprobante, desbloquear una habitación) piden la contraseña de un administrador. Tras 5 intentos fallidos con el mismo usuario, o 10 desde la misma dirección, el acceso se bloquea 60 segundos.
 
-## Backup
+## Copias de seguridad
 
-Ogni giorno il server salva una copia coerente e compressa in `LLAVE_DATA_DIR/backups/` e tiene le ultime `LLAVE_BACKUPS`. Le copie restano però sullo stesso server: scaricane una ogni tanto anche altrove, insieme alla chiave `LLAVE_KEY` conservata separatamente. Senza la chiave, registro ospiti e password streaming non si possono leggere.
+Cada día el servidor guarda una copia coherente y comprimida en `LLAVE_DATA_DIR/backups/` y conserva las últimas `LLAVE_BACKUPS`. Pero las copias quedan en el mismo servidor: descarga una de vez en cuando a otro lugar, junto con la clave `LLAVE_KEY` guardada por separado. Sin la clave no se pueden leer el registro de huéspedes ni las contraseñas de streaming.
 
-Ripristino: ferma il servizio, poi `gunzip -c backups/llave-AAAA-MM-GG.db.gz > llave.db` (togli anche `llave.db-wal` e `llave.db-shm`) e riavvia.
+Restaurar: detén el servicio, luego `gunzip -c backups/llave-AAAA-MM-DD.db.gz > llave.db` (borra también `llave.db-wal` y `llave.db-shm`) y vuelve a arrancar.
 
-## Prove
+## Pruebas
 
 ```bash
-npm test                                          # regole pure (tempo extra, età, RUC, IGV) ed esportazione CSV/Excel
+npm test                                          # reglas puras (tiempo extra, edad, RUC, IGV) y exportación CSV/Excel
 npm run check                                     # TypeScript
-LLAVE_DEMO=1 npm start                            # su un database nuovo, poi in un altro terminale:
-python3 tests/api_smoke.py http://127.0.0.1:3000  # prova completa delle API, análisis ed export inclusi (si adatta ai moduli attivi)
+LLAVE_DEMO=1 npm start                            # sobre una base nueva, luego en otra terminal:
+python3 tests/api_smoke.py http://127.0.0.1:3000  # prueba completa de la API, con análisis y exportación (se adapta a los módulos activos)
 ```
 
-Con `LLAVE_DEMO=1` il database nuovo contiene anche 60 giorni di storico inventato ma realistico (sempre uguale), perché l'analisi abbia qualcosa da mostrare. Lo storico include di proposito i casi da scoprire: martedì debole, mattine vuote, la 105 poco usata, guasti ripetuti nella 203, un'addetta più lenta, qualche differenza di cassa.
+Con `LLAVE_DEMO=1` la base nueva incluye también 60 días de historial inventado pero realista (siempre el mismo), para que el análisis tenga algo que mostrar. El historial trae a propósito los casos por descubrir: martes flojo, mañanas vacías, la 105 poco usada, fallas repetidas en la 203, una persona de limpieza más lenta y algunas diferencias de caja.
+
+## Licencia
+
+Todos los derechos reservados: el código es público solo para consulta y no se puede reutilizar sin autorización escrita. Ver [LICENSE](../LICENSE).
