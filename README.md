@@ -8,3 +8,7 @@ Gestionale per hotel a ore e centri massaggi in Perù. La cartella contiene due 
 | [`versione rust/`](versione%20rust/) | Binario unico per il PC della reception, in LAN, con PIN. | Prototipo, sviluppo fermo: vedi [`STATO.md`](versione%20rust/STATO.md) |
 
 Il piano di miglioramento basato su *Designing Data-Intensive Applications* (il file `.txt` in questa cartella) è in [`versione rust/docs/piano-system-design.md`](versione%20rust/docs/piano-system-design.md). È stato scritto sulla versione Rust, ma i principi valgono per entrambe.
+
+## Licenza
+
+Tutti i diritti riservati: il codice è pubblico solo per consultazione e non si può riutilizzare senza autorizzazione scritta. Vedi [LICENSE](LICENSE).
