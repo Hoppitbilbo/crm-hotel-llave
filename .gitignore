@@ -1,0 +1,11 @@
+target/
+*.db
+*.db-wal
+*.db-shm
+llave.key
+__pycache__/
+
+# libro di riferimento (copyright): resta solo in locale
+*.txt
+.env
+.DS_Store

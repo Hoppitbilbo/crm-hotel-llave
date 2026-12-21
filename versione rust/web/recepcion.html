@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f7f7f4">
+<title>Llave · Recepción</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23165abc' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'><circle cx='7.5' cy='15.5' r='4.5'/><path d='M10.7 12.3 20 3'/><path d='M16 7l3 3'/><path d='M18.5 4.5 21 7'/></svg>">
+<link rel="stylesheet" href="/static/base.css">
+<link rel="stylesheet" href="/static/recepcion.css">
+</head>
+<body>
+<header class="top">
+  <div class="top-band">
+    <div class="top-bar">
+      <div class="brand"><span id="logo"></span><b>Llave</b></div>
+      <nav class="tabs" id="tabs" aria-label="Secciones"></nav>
+      <div class="top-right">
+        <span class="clock" id="clock"></span>
+        <span class="pill" id="cajaPill"></span>
+        <span class="neon" id="neon" aria-live="polite"></span>
+      </div>
+      <div class="hotel-menu" id="hotelMenu"></div>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section id="v-tablero">
+    <div class="legend" id="legend" role="group" aria-label="Filtrar por estado"></div>
+    <div class="workspace">
+      <div class="rack" id="rack"></div>
+      <aside class="rail">
+        <h4 class="rail-heading">Alertas</h4>
+        <div id="alerts"></div>
+        <div id="below"></div>
+      </aside>
+    </div>
+  </section>
+  <section id="v-caja" hidden></section>
+  <section id="v-comprobantes" hidden></section>
+  <section id="v-streaming" hidden></section>
+  <section id="v-hoy" hidden></section>
+  <section id="v-registro" hidden></section>
+</main>
+
+<footer class="foot"><span id="footLogo"></span><span>Llave</span></footer>
+
+<div class="drawer-back" id="drawerBack" hidden></div>
+<aside class="drawer" id="drawer" hidden></aside>
+<div class="print-area" id="printArea"></div>
+
+<script type="module" src="/static/recepcion.js"></script>
+</body>
+</html>

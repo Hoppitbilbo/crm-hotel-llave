@@ -1,0 +1,7 @@
+node_modules/
+dist/
+data/
+.env
+# residui della vecchia versione Cloudflare
+.wrangler/
+.dev.vars

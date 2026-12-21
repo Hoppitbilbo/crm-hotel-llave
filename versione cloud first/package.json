@@ -1,0 +1,21 @@
+{
+  "name": "llave",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "build": "esbuild src/server.ts --bundle --platform=node --format=esm --target=node22 --outfile=dist/server.mjs --legal-comments=none",
+    "start": "node --disable-warning=ExperimentalWarning dist/server.mjs",
+    "dev": "npm run build && npm start",
+    "check": "tsc --noEmit",
+    "test": "node --test --experimental-strip-types tests/logic.test.ts tests/export.test.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.9.0"
+  }
+}

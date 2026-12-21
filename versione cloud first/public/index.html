@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f7f7f4">
+<title>Llave · Ingreso</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="stylesheet" href="/static/base.css">
+<style>
+  body { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center;
+         background: linear-gradient(180deg, #edf1f7 0%, var(--page-bg) 55%);
+         padding: max(20px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom)); }
+  .wrap { display: grid; gap: 18px; justify-items: center; width: min(380px, 100%); }
+  .brand { display: flex; align-items: center; gap: 8px; color: var(--blue-ink); }
+  .brand svg { width: 30px; height: 30px; }
+  .brand span { font-size: 32px; font-weight: 700; letter-spacing: -1.4px; }
+  form { width: 100%; display: grid; gap: 14px; background: #fff; border: 1px solid rgba(22, 90, 188, .18); border-radius: 8px; padding: 20px;
+         box-shadow: 0 10px 28px rgba(15, 28, 46, .1); }
+  label { display: grid; gap: 6px; font-size: 13px; font-weight: 700; color: var(--blue-ink); }
+  input { width: 100%; height: 56px; padding: 0 14px; border: 1px solid var(--rule-alert); border-radius: var(--btn-radius); background: #fff;
+          color: var(--blue-ink); font-size: 18px; }
+  input:focus { outline: none; border-color: var(--blue-ink); box-shadow: var(--focus-ring); }
+  .pw { position: relative; }
+  .pw input { padding-right: 64px; }
+  .pw button { position: absolute; right: 4px; top: 4px; height: 48px; min-width: 56px; border: 0; background: none; color: var(--blue-ink);
+               font-size: 13px; font-weight: 700; border-radius: var(--btn-radius); }
+  .go { height: 56px; border: 1px solid var(--blue-ink-active); border-radius: var(--btn-radius); background: var(--blue-ink); color: #fff;
+        font-size: 17px; font-weight: 700; box-shadow: var(--btn-shadow-primary); transition: transform 100ms ease, background-color 140ms ease; }
+  .go:active { transform: translateY(1px); background: var(--blue-ink-active); }
+  .go:disabled { opacity: .6; }
+  .msg { min-height: 20px; margin: 0; font-size: 14px; font-weight: 700; color: var(--bad, #b42318); text-align: center; }
+  form.err { animation: shake .3s; }
+  @keyframes shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+  .hint { color: var(--muted-note); font-size: 13px; text-align: center; margin: 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="brand" id="brand"></div>
+  <form id="f" novalidate>
+    <label>Usuario<input id="u" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required></label>
+    <label>Contraseña<span class="pw"><input id="p" name="password" type="password" autocomplete="current-password" required>
+      <button type="button" id="eye" aria-label="Mostrar contraseña">Ver</button></span></label>
+    <button class="go" id="go">Entrar</button>
+    <p class="msg" id="msg" role="alert"></p>
+  </form>
+  <p class="hint">Cada acción queda registrada a tu nombre.</p>
+</div>
+<script type="module">
+  import { api, keyLogo } from "/static/common.js";
+  document.getElementById("brand").innerHTML = keyLogo + "<span>Llave</span>";
+  const f = document.getElementById("f"), u = document.getElementById("u"), p = document.getElementById("p");
+  const msg = document.getElementById("msg"), go = document.getElementById("go"), eye = document.getElementById("eye");
+  u.value = localStorage.getItem("llave_user") || "";
+  (u.value ? p : u).focus();
+  eye.onclick = () => {
+    const show = p.type === "password";
+    p.type = show ? "text" : "password";
+    eye.textContent = show ? "Ocultar" : "Ver";
+    eye.setAttribute("aria-label", show ? "Ocultar contraseña" : "Mostrar contraseña");
+  };
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    f.classList.remove("err"); msg.textContent = "";
+    const username = u.value.trim().toLowerCase();
+    if (!username || !p.value) { msg.textContent = "Escribe usuario y contraseña"; return; }
+    go.disabled = true; go.textContent = "Entrando…";
+    try {
+      const me = await api("POST", "/login", { username, password: p.value });
+      localStorage.setItem("llave_user", username); // solo el usuario, nunca la contraseña
+      location.href = me.role === "limpieza" ? "/limpieza" : "/recepcion";
+    } catch (err) {
+      void f.offsetWidth; f.classList.add("err");
+      msg.textContent = err.message; p.value = ""; p.focus();
+      go.disabled = false; go.textContent = "Entrar";
+    }
+  };
+</script>
+</body>
+</html>
