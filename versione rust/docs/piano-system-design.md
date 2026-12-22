@@ -1,5 +1,7 @@
 # Piano di miglioramento del design di Llave
 
+*Italiano · [Español](plan-diseno.md)*
+
 Fonte: *Designing Data-Intensive Applications* di Martin Kleppmann (O'Reilly, 2017), il file `.txt` nella cartella del progetto. Ho letto l'indice, i riassunti dei capitoli e le parti su affidabilità, codifica, transazioni, sistemi distribuiti, consenso e stream. Poi ho letto il codice Rust (`src/`) e ho confrontato i principi con quello che il sistema fa davvero.
 
 Il piano è ordinato per **rischio sui dati e sui soldi**, non per eleganza. Ogni punto dice il principio del libro, dove sta il problema nel codice, cosa cambiare e come verificarlo.

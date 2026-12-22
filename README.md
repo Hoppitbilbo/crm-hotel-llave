@@ -51,9 +51,9 @@ Un solo proceso **Node.js (≥ 22.13) con SQLite**, sin dependencias en ejecuci�
 | Carpeta | Qué es | Estado |
 |---|---|---|
 | [`versione cloud first/`](versione%20cloud%20first/) | Servidor Node.js + SQLite para instalar en Hostinger. **Instalación, configuración y pruebas en su [README](versione%20cloud%20first/README.md).** | **En desarrollo: es la versión a usar** |
-| [`versione rust/`](versione%20rust/) | Programa único para la PC de recepción, en red local, con PIN. | Prototipo, desarrollo detenido (documentación en italiano: [`STATO.md`](versione%20rust/STATO.md)) |
+| [`versione rust/`](versione%20rust/) | Programa único para la PC de recepción, en red local, con PIN. | Prototipo, desarrollo detenido: ver [`ESTADO.md`](versione%20rust/ESTADO.md) |
 
-El diseño sigue las buenas prácticas de *Designing Data-Intensive Applications* (Martin Kleppmann). El plan está en [`versione rust/docs/piano-system-design.md`](versione%20rust/docs/piano-system-design.md) (en italiano).
+El diseño sigue las buenas prácticas de *Designing Data-Intensive Applications* (Martin Kleppmann). El plan está en [`versione rust/docs/plan-diseno.md`](versione%20rust/docs/plan-diseno.md).
 
 ## Licencia
 

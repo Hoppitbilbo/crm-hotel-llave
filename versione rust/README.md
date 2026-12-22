@@ -1,90 +1,94 @@
-# Llave · versione Rust
+# Llave · versión Rust
 
-> **Prototipo, sviluppo fermo.** Stato, livello e problemi noti: [STATO.md](STATO.md). La versione in sviluppo è in [`../versione cloud first/`](../versione%20cloud%20first/).
+*Español · [Italiano](README.it.md)*
 
-Gestionale per hotel a ore e centri massaggi in Perù. Un solo binario Rust con dentro API, interfaccia web e database SQLite: si copia su un PC della reception e si avvia. Non servono internet né un server esterno per lavorare. Internet serve solo per inviare i comprobantes al PSE.
+> **Prototipo, desarrollo detenido.** Estado, nivel y problemas conocidos: [ESTADO.md](ESTADO.md). La versión en desarrollo está en [`../versione cloud first/`](../versione%20cloud%20first/).
 
-L'interfaccia è in spagnolo (Perù), con uno stile sobrio (avorio, blu notte, filetto dorato) pensato prima per il tocco: ogni comando è grande almeno 48 px, per tablet e telefono alla reception. Ogni stanza è una scheda: la banda colorata a sinistra è lo stato, la barra in basso è il tempo che resta. Il nome dell'hotel (`nombre_comercial` nelle impostazioni) sta in alto a destra.
+Sistema de gestión para hoteles por horas y centros de masajes en el Perú. Un solo binario Rust que contiene la API, la interfaz web y la base de datos SQLite: se copia en una PC de recepción y se arranca. No hacen falta internet ni un servidor externo para trabajar. Internet solo se necesita para enviar los comprobantes al PSE.
 
-## Avvio
+La interfaz está en español (Perú), con un estilo sobrio (marfil, azul noche, filete dorado) pensado primero para el tacto: cada control mide al menos 48 px, para tablet y celular en recepción. Cada habitación es una tarjeta: la franja de color a la izquierda es el estado, la barra inferior es el tiempo que queda. El nombre del hotel (`nombre_comercial` en los ajustes) aparece arriba a la derecha.
+
+## Arranque
 
 ```bash
 cargo build --release
-LLAVE_DEMO=1 ./target/release/llave      # con dati di prova
-# oppure ./target/release/llave          # base vuota con stanze, tariffe e prodotti di esempio
+LLAVE_DEMO=1 ./target/release/llave      # con datos de prueba
+# o bien ./target/release/llave          # base vacía con habitaciones, tarifas y productos de ejemplo
 ```
 
-Apri `http://localhost:8080`. PIN di prova:
+Abre `http://localhost:8080`. PIN de prueba:
 
-| Ruolo | Nome | PIN |
+| Rol | Nombre | PIN |
 | --- | --- | --- |
-| Amministratore | Rosa | 1234 |
-| Reception | Carla | 1111 |
-| Pulizie | Doris / Juana | 2222 / 3333 |
+| Administración | Rosa | 1234 |
+| Recepción | Carla | 1111 |
+| Limpieza | Doris / Juana | 2222 / 3333 |
 
-Il personale delle pulizie apre lo stesso indirizzo dal telefono, sulla rete Wi-Fi interna: con il proprio PIN arriva all'app pulizie (`/limpieza`).
+El personal de limpieza abre la misma dirección desde el celular, en la red Wi-Fi interna: con su PIN llega a la app de limpieza (`/limpieza`).
 
-| Variabile | Default | A cosa serve |
+| Variable | Predeterminado | Para qué sirve |
 | --- | --- | --- |
-| `LLAVE_ADDR` | `0.0.0.0:8080` | Indirizzo e porta |
-| `LLAVE_DB` | `llave.db` | File del database |
-| `LLAVE_KEY` / `LLAVE_KEY_FILE` | `llave.key` | Chiave AES-256 per i dati degli ospiti e le password streaming |
-| `LLAVE_DEMO` | — | `1` = carica turni, cassa e alert di prova alla prima apertura |
+| `LLAVE_ADDR` | `0.0.0.0:8080` | Dirección y puerto |
+| `LLAVE_DB` | `llave.db` | Archivo de la base de datos |
+| `LLAVE_KEY` / `LLAVE_KEY_FILE` | `llave.key` | Clave AES-256 para los datos de huéspedes y las contraseñas de streaming |
+| `LLAVE_DEMO` | — | `1` = carga turnos, caja y alertas de prueba en la primera apertura |
 
-**Backup**: copia insieme `llave.db` e `llave.key`. Senza la chiave, i dati cifrati non si possono leggere.
+**Copia de seguridad**: copia juntos `llave.db` y `llave.key`, con el programa detenido. Sin la clave, los datos cifrados no se pueden leer.
 
-## Cosa fa
+## Qué hace
 
-**Tablero**: griglia delle stanze con conto alla rovescia e filtri per stato. In cima una fascia di alert: turno in scadenza, tempo superato, pulizia lenta, comprobantes non inviati, scorte basse, streaming scaduto, cassa chiusa, pulizia senza turno. In alto un badge dice quante stanze sono libere, oppure "Completo".
+**Tablero**: cuadrícula de habitaciones con cuenta regresiva y filtros por estado. Arriba, una franja de alertas: turno por vencer, tiempo excedido, limpieza lenta, comprobantes no enviados, stock bajo, streaming vencido, caja cerrada, limpieza sin turno. Un indicador dice cuántas habitaciones están libres, o "Completo".
 
-**Check-in** ("Entregar llave"): tariffa a blocchi o pernottamento fino alle 08:00, registro ospiti obbligatorio (cifrato) con blocco automatico dei minori, pagamento subito o all'uscita, boleta o factura.
+**Check-in** ("Entregar llave"): tarifa por bloque o pernocte hasta las 08:00, registro de huéspedes obligatorio (cifrado) con bloqueo automático de menores, pago inmediato o a la salida, boleta o factura.
 
-**Check-out** ("Recibir llave"): tempo extra calcolato con tolleranza e blocchi, consumi caricati in stanza, condono dell'extra solo con PIN amministratore. La stanza passa da sola a "Por limpiar".
+**Check-out** ("Recibir llave"): tiempo extra calculado con tolerancia y bloques, consumos cargados a la habitación, condonación del extra solo con PIN de administrador. La habitación pasa sola a "Por limpiar".
 
-**Cassa e POS**: vendita diretta o addebito sulla stanza, scorte con minimo e motivo di ogni rettifica, pagamento con efectivo, Yape, Plin o tarjeta. Chiusura cieca: chi chiude conta i contanti senza vedere l'atteso, la differenza la vede solo l'amministratore.
+**Caja y POS**: venta directa o cargo a la habitación, stock con mínimo y motivo de cada ajuste, pago con efectivo, Yape, Plin o tarjeta. Cierre ciego: quien cierra cuenta el efectivo sin ver el esperado, y la diferencia la ve solo el administrador.
 
-**SUNAT**: numerazione per serie (B001, F001, BC01, FC01). IGV 18% scorporato dai prezzi. RUC validato con il dígito verificador. La boleta sopra S/ 700 richiede il documento del cliente. Una coda invia al PSE ogni 4 secondi: se manca internet si continua a emettere e tutto parte al ritorno. Il pannello mostra pendientes, aceptados, rechazados e i documenti vicini alla scadenza. L'annullo emette una nota de crédito con PIN amministratore. Lo scontrino è stampabile a 80 mm.
+**SUNAT**: numeración por serie (B001, F001, BC01, FC01). IGV 18% desglosado de los precios. RUC validado con el dígito verificador. La boleta sobre S/ 700 pide el documento del cliente. Una cola envía al PSE cada 4 segundos: si falta internet se sigue emitiendo y todo sale al volver. El panel muestra pendientes, aceptados, rechazados y los documentos cerca del plazo. La anulación emite una nota de crédito con PIN de administrador. El ticket se imprime en 80 mm.
 
-**Pulizie** (telefono): coda per tempo d'attesa con priorità se non ci sono stanze libere. Checklist con Hecho / No / No aplica: ogni "No" chiede il motivo, e un punto obbligatorio non fatto blocca la stanza. Foto ridotte sul telefono prima dell'invio, segnalazioni (danno, mancanza, oggetto dimenticato, TV), insumos usati che scaricano le scorte. Le risposte restano salvate sul telefono se la pagina si ricarica. Il pulsante "Encontré usada una habitación libre" crea un alert di **pulizia senza turno**, il segnale principale di un turno venduto in nero.
+**Limpieza** (celular): cola por tiempo de espera, con prioridad si no hay habitaciones libres. Checklist con Hecho / No / No aplica: cada "No" pide el motivo, y un punto obligatorio no hecho bloquea la habitación. Fotos reducidas en el celular antes de enviarlas, reportes (daño, faltante, objeto olvidado, TV), insumos usados que descuentan stock. Las respuestas quedan guardadas en el celular si la página se recarga. El botón "Encontré usada una habitación libre" crea una alerta de **limpieza sin turno**, la señal principal de un turno vendido por fuera.
 
-**Streaming**: account con data di rinnovo, schermi e stanze assegnate. Semaforo per stanza: verde, giallo se in scadenza o con TV segnalata, rosso se scaduto, bloccato o senza account. Password cifrate, visibili solo all'amministratore e registrate nell'audit.
+**Streaming**: cuentas con fecha de renovación, pantallas y habitaciones asignadas. Semáforo por habitación: verde, amarillo si está por vencer o con TV reportada, rojo si está vencida, bloqueada o sin cuenta. Contraseñas cifradas, visibles solo para el administrador y anotadas en la auditoría.
 
-**Hoy** (amministratore): incassi per metodo, turni, rotazione, scontrino medio, turni per ora e per stanza, tempi di pulizia per persona, chiusure di cassa con differenza, condoni, annulli, minori bloccati.
+**Hoy** (administrador): ingresos por medio de pago, turnos, rotación, ticket medio, turnos por hora y por habitación, tiempos de limpieza por persona, cierres de caja con diferencia, condonaciones, anulaciones, menores bloqueados.
 
-**Registro**: audit di ogni azione. Il database stesso impedisce di modificarlo o cancellarlo (trigger).
+**Registro**: auditoría de cada acción. La propia base de datos impide modificarla o borrarla (triggers).
 
-## Struttura
+## Estructura
 
 ```
 src/
-  main.rs       rotte e avvio
-  db.rs         schema, dati iniziali e demo
-  auth.rs       PIN, sessioni, ruoli, PIN amministratore per le azioni sensibili
-  rooms.rs      tablero, check-in/out, tempo extra, blocchi
-  pos.rs        prodotti, scorte, vendita diretta
-  cash.rs       turni di cassa con chiusura cieca
-  sunat.rs      comprobantes, IGV, RUC, coda verso il PSE (trait Pse)
-  cleaning.rs   coda, checklist, foto, segnalazioni
-  streaming.rs  account, copertura per stanza, alert
-  report.rs     riepilogo del giorno e audit
+  main.rs       rutas y arranque
+  db.rs         esquema, datos iniciales y de prueba
+  auth.rs       PIN, sesiones, roles, PIN de administrador para acciones sensibles
+  rooms.rs      tablero, check-in/out, tiempo extra, bloqueos
+  pos.rs        productos, stock, venta directa
+  cash.rs       turnos de caja con cierre ciego
+  sunat.rs      comprobantes, IGV, RUC, cola hacia el PSE (trait Pse)
+  cleaning.rs   cola, checklist, fotos, reportes
+  streaming.rs  cuentas, cobertura por habitación, alertas
+  report.rs     resumen del día y auditoría
   crypto.rs     AES-256-GCM
-web/            HTML/CSS/JS senza build, font inclusi (OFL)
-tests/          prova end-to-end delle API
+web/            HTML/CSS/JS sin build, fuentes incluidas (OFL)
+tests/          prueba de punta a punta de la API
 ```
 
-## Test
+## Pruebas
 
 ```bash
-cargo test                                   # tempo extra, età, RUC
+cargo test                                   # tiempo extra, edad, RUC
 LLAVE_DEMO=1 LLAVE_ADDR=127.0.0.1:8099 ./target/release/llave &
-python3 tests/api_smoke.py http://127.0.0.1:8099   # 26 controlli sul flusso completo
+python3 tests/api_smoke.py http://127.0.0.1:8099   # 26 controles sobre el flujo completo
 ```
 
-## Prima di andare in produzione
+## Antes de pasar a producción
 
-- **PSE reale**: implementare il trait `Pse` in `sunat.rs` con l'API del fornitore scelto (Nubefact, Efact, Bizlinks…). Di solito è il PSE a generare l'XML UBL 2.1, a firmarlo con il certificato digitale e a restituire CDR e QR. `MockPse` accetta tutto.
-- **Scadenze e regole fiscali**: `plazo_boleta_dias` e `plazo_factura_dias` sono nella tabella `settings`. Vanno confermate con il contador del cliente.
-- **PIN**: oggi usano SHA-256 con sale fisso e un freno ai tentativi. Per la produzione passare ad Argon2 e a un freno per dispositivo.
-- **HTTPS**: mettere un reverse proxy (per esempio Caddy) davanti se l'accesso arriva da fuori dalla rete locale.
-- **Registro stranieri**: per il sistema di Migraciones mancano ancora il campo nazionalità nel modulo di check-in (l'API lo accetta già) e l'invio.
-- **Streaming**: i termini di Netflix permettono solo l'uso personale e non commerciale. La modalità "huésped" (il cliente usa il proprio account e chi pulisce chiude la sessione) è già prevista nella checklist.
+Ver primero los problemas críticos de [ESTADO.md](ESTADO.md). Además:
+
+- **PSE real**: implementar el trait `Pse` en `sunat.rs` con la API del proveedor elegido (Nubefact, Efact, Bizlinks…). Normalmente es el PSE quien genera el XML UBL 2.1, lo firma con el certificado digital y devuelve CDR y QR. `MockPse` acepta todo.
+- **Plazos y reglas fiscales**: `plazo_boleta_dias` y `plazo_factura_dias` están en la tabla `settings`. Deben confirmarse con el contador del cliente.
+- **PIN**: hoy usan SHA-256 y un freno a los intentos. Para producción, pasar a Argon2 y a un freno por dispositivo.
+- **HTTPS**: poner un proxy inverso (por ejemplo Caddy) delante si el acceso llega desde fuera de la red local.
+- **Registro de extranjeros**: para el sistema de Migraciones faltan todavía el campo nacionalidad en el formulario de check-in (la API ya lo acepta) y el envío.
+- **Streaming**: los términos de Netflix solo permiten uso personal y no comercial. El modo "huésped" (el cliente usa su propia cuenta y quien limpia cierra la sesión) ya está previsto en el checklist.

@@ -1,5 +1,7 @@
 # Versione Rust di Llave: stato, livello, caratteristiche e problemi
 
+*Italiano · [Español](ESTADO.md)*
+
 Aggiornato al 21 dicembre 2026.
 
 **In breve:** è un prototipo completo e funzionante, pensato per girare su un PC della reception senza internet. Non è pronta per l'uso reale: la parte fiscale è simulata e ci sono due problemi che possono perdere o corrompere dati, entrambi riprodotti. Lo sviluppo continua sulla versione server in `../versione cloud first/`, che ha già corretto la maggior parte di questi problemi. Questa cartella resta come riferimento.
