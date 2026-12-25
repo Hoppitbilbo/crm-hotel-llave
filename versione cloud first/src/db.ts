@@ -2,6 +2,7 @@
 
 import { recordPayment } from "./billing";
 import { type Features } from "./ctx";
+import { moveStock } from "./stock";
 import { Line, ANON } from "./sunat";
 import { Db, MIN, addDays, nowS, peAt, todayPe, ts } from "./util";
 
@@ -144,6 +145,9 @@ CREATE TRIGGER IF NOT EXISTS audit_no_delete BEFORE DELETE ON audit BEGIN SELECT
  *  una categoria nuova richiede una migrazione nuova che ricrea il vincolo). */
 export const EXPENSE_CATEGORIES = ["insumos", "lavanderia", "servicios", "personal", "mantenimiento", "alquiler", "impuestos", "otros"] as const;
 
+const OPENING_STOCK = `INSERT INTO stock_moves(product_id,delta,kind,at,user_id)
+     SELECT id, stock, 'inicial', strftime('%Y-%m-%dT%H:%M:%SZ','now'), (SELECT MIN(id) FROM users) FROM products WHERE stock>0`;
+
 /** Migrazioni in ordine: la posizione + 1 è il PRAGMA user_version raggiunto. Aggiungere solo in fondo.
  *  Solo modifiche compatibili ("data outlives code"): colonne nuove nullable, mai riscrivere i dati vecchi. */
 const MIGRATIONS = [
@@ -159,6 +163,78 @@ const MIGRATIONS = [
    CREATE INDEX ix_expenses_day ON expenses(day);
    CREATE INDEX ix_receipts_at ON receipts(created_at);
    CREATE INDEX ix_incidents_at ON incidents(created_at);`,
+  // v4 · personale, chiavi fisiche e recordatorios (solo tabelle nuove)
+  `CREATE TABLE employees(
+     id INTEGER PRIMARY KEY, user_id INTEGER REFERENCES users(id), name TEXT NOT NULL, position TEXT NOT NULL, phone TEXT,
+     contract TEXT NOT NULL CHECK(contract IN ('planilla','honorarios','otro')),
+     hired_on TEXT NOT NULL, ended_on TEXT, contract_ends_on TEXT, note TEXT, private_enc TEXT, created_at TEXT NOT NULL,
+     CHECK(ended_on IS NULL OR ended_on>=hired_on));
+   CREATE UNIQUE INDEX ux_employee_user ON employees(user_id) WHERE ended_on IS NULL;
+   CREATE TABLE employee_pay(
+     employee_id INTEGER NOT NULL REFERENCES employees(id), from_month TEXT NOT NULL,
+     salary_cents INTEGER NOT NULL CHECK(salary_cents>=0), pension_bp INTEGER NOT NULL CHECK(pension_bp BETWEEN 0 AND 3000),
+     PRIMARY KEY(employee_id, from_month));
+   CREATE TABLE staff_items(
+     id INTEGER PRIMARY KEY, employee_id INTEGER NOT NULL REFERENCES employees(id), month TEXT NOT NULL,
+     kind TEXT NOT NULL CHECK(kind IN ('pago','adelanto','horas','bono','gratificacion','cts','liquidacion','descuento')),
+     amount_cents INTEGER NOT NULL CHECK(amount_cents>0), day TEXT NOT NULL,
+     method TEXT CHECK(method IN ('efectivo','yape','plin','transferencia')), note TEXT,
+     expense_id INTEGER UNIQUE REFERENCES expenses(id), created_at TEXT NOT NULL, user_id INTEGER NOT NULL REFERENCES users(id),
+     CHECK((kind IN ('pago','adelanto')) = (expense_id IS NOT NULL)));
+   CREATE INDEX ix_staff_items_month ON staff_items(month, employee_id);
+   CREATE TABLE keys(
+     id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE COLLATE NOCASE, label TEXT NOT NULL,
+     room_id INTEGER REFERENCES rooms(id), status TEXT NOT NULL DEFAULT 'activa' CHECK(status IN ('activa','perdida','baja')));
+   CREATE TABLE key_loans(
+     id INTEGER PRIMARY KEY, key_id INTEGER NOT NULL REFERENCES keys(id), employee_id INTEGER NOT NULL REFERENCES employees(id),
+     given_at TEXT NOT NULL, given_by INTEGER NOT NULL REFERENCES users(id),
+     returned_at TEXT, returned_to INTEGER REFERENCES users(id), outcome TEXT CHECK(outcome IN ('devuelta','perdida')));
+   CREATE UNIQUE INDEX ux_key_loan_open ON key_loans(key_id) WHERE returned_at IS NULL;
+   CREATE INDEX ix_key_loans_employee ON key_loans(employee_id);
+   CREATE TABLE reminders(
+     id INTEGER PRIMARY KEY, title TEXT NOT NULL,
+     category TEXT NOT NULL CHECK(category IN ('sunat','planilla','municipal','seguros','otros')),
+     due_on TEXT NOT NULL, day INTEGER NOT NULL CHECK(day BETWEEN 1 AND 31),
+     repeat TEXT NOT NULL CHECK(repeat IN ('nunca','mensual','trimestral','semestral','anual')),
+     notice_days INTEGER NOT NULL DEFAULT 5, note TEXT, active INTEGER NOT NULL DEFAULT 1);
+   CREATE TABLE reminder_done(
+     id INTEGER PRIMARY KEY, reminder_id INTEGER NOT NULL REFERENCES reminders(id), due_on TEXT NOT NULL,
+     done_at TEXT NOT NULL, user_id INTEGER NOT NULL REFERENCES users(id));`,
+  // v5 · quejas e premi della limpieza: un bono per persona e un solo premio al mese
+  `CREATE TABLE complaints(
+     id INTEGER PRIMARY KEY, employee_id INTEGER NOT NULL REFERENCES employees(id), room_id INTEGER REFERENCES rooms(id),
+     day TEXT NOT NULL, severity TEXT NOT NULL CHECK(severity IN ('leve','grave')), note TEXT NOT NULL,
+     status TEXT NOT NULL DEFAULT 'pendiente' CHECK(status IN ('pendiente','confirmada','descartada')),
+     created_at TEXT NOT NULL, user_id INTEGER NOT NULL REFERENCES users(id), reviewed_at TEXT, reviewed_by INTEGER REFERENCES users(id));
+   CREATE INDEX ix_complaints_employee ON complaints(employee_id, day);
+   ALTER TABLE staff_items ADD COLUMN award TEXT CHECK(award IN ('bono','premio'));
+   CREATE UNIQUE INDEX ux_award_bono ON staff_items(employee_id, month) WHERE award='bono';
+   CREATE UNIQUE INDEX ux_award_premio ON staff_items(month) WHERE award='premio';`,
+  // v6 · almacén: acquisti e registro dei movimenti; le scorte già presenti entrano come saldo iniziale
+  `ALTER TABLE products ADD COLUMN cost_cents INTEGER;
+   CREATE TABLE purchases(
+     id INTEGER PRIMARY KEY, day TEXT NOT NULL, supplier TEXT, invoice INTEGER NOT NULL DEFAULT 0, total_cents INTEGER NOT NULL CHECK(total_cents>=0),
+     expense_id INTEGER UNIQUE REFERENCES expenses(id), cancelled INTEGER NOT NULL DEFAULT 0,
+     created_at TEXT NOT NULL, user_id INTEGER NOT NULL REFERENCES users(id));
+   CREATE TABLE stock_moves(
+     id INTEGER PRIMARY KEY, product_id INTEGER NOT NULL REFERENCES products(id), delta INTEGER NOT NULL CHECK(delta<>0),
+     kind TEXT NOT NULL CHECK(kind IN ('inicial','venta','interno','compra','compra_anulada','merma','ajuste','conteo')),
+     note TEXT, purchase_id INTEGER REFERENCES purchases(id), cost_cents INTEGER, expires_on TEXT,
+     at TEXT NOT NULL, user_id INTEGER NOT NULL REFERENCES users(id));
+   CREATE INDEX ix_stock_moves_product ON stock_moves(product_id, id);
+   CREATE INDEX ix_stock_moves_purchase ON stock_moves(purchase_id) WHERE purchase_id IS NOT NULL;
+   UPDATE products SET stock=0 WHERE stock<0;
+   ${OPENING_STOCK};`,
+  // v7 · listino (costo d'acquisto per unità o confezione, anche in dollari o euro) e vendite mensili previste
+  `ALTER TABLE products ADD COLUMN ref_cost_e4 INTEGER;
+   ALTER TABLE products ADD COLUMN ref_units INTEGER;
+   ALTER TABLE products ADD COLUMN ref_currency TEXT;
+   ALTER TABLE products ADD COLUMN plan_units INTEGER;`,
+  // v8 · telefoni che ricevono gli avvisi di alta domanda. notified_until: fine dell'ultima fascia già avvisata
+  `CREATE TABLE push_subscriptions(
+     id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id), endpoint TEXT NOT NULL UNIQUE, origin TEXT NOT NULL,
+     notified_until TEXT, created_at TEXT NOT NULL);
+   CREATE INDEX ix_push_user ON push_subscriptions(user_id);`,
 ];
 
 export function migrate(db: Db) {
@@ -262,6 +338,7 @@ export function seed(db: Db, users: [string, string, string, string][]) {
   for (const p of products) {
     db.run("INSERT INTO products(name,category,price_cents,stock,min_stock,igv,amenity) VALUES(?,?,?,?,?,?,?)", ...p);
   }
+  db.exec(OPENING_STOCK);
 
   // (testo, critico, foto, ambito)
   const items: [string, number, number, string][] = [
@@ -319,7 +396,7 @@ export function seedDemo(db: Db, enc: { guests: string; secrets: string[] }, fea
   // consumo addebitato alla 203
   const s203 = db.val<number>("SELECT id FROM stays WHERE room_id=? AND status='abierta'", roomId("203"));
   db.run("INSERT INTO sales(stay_id,product_id,qty,unit_cents,mode,created_at,user_id) VALUES(?,3,2,700,'cargo',?,2)", s203, ago(90));
-  db.run("UPDATE products SET stock=stock-2 WHERE id=3");
+  moveStock(db, 2, 3, -2, "venta", { note: "habitación 203" }, ago(90));
 
   // 102 finita 12 min fa → da pulire
   const r102 = roomId("102");
@@ -358,7 +435,50 @@ export function seedDemo(db: Db, enc: { guests: string; secrets: string[] }, fea
       svc, login, enc.secrets[i], plan, screens, renews, cost);
     for (const r of rs) db.run("INSERT INTO room_streaming(room_id,account_id) VALUES(?,?)", roomId(r), aid);
   });
+  seedStaff(db, today);
+  // costi e un acquisto con scadenza vicina, per vedere margini e avvisi
+  for (const [name, cost] of [["Agua 625 ml", 110], ["Gaseosa 500 ml", 220], ["Cerveza lata", 380], ["Energizante", 330], ["Snack salado", 160], ["Chocolate", 210], ["Preservativos x3", 420], ["Lubricante", 800], ["Kit amenities (cortesía)", 250]]) {
+    db.run("UPDATE products SET cost_cents=? WHERE name=?", cost, name);
+  }
+  const expense = db.insert("INSERT INTO expenses(day,category,description,amount_cents,invoice,created_at,user_id) VALUES(?,'insumos','Compra de almacén · Distribuidora Demo',1600,1,?,1)", today, nowS());
+  const purchase = db.insert("INSERT INTO purchases(day,supplier,invoice,total_cents,expense_id,created_at,user_id) VALUES(?,'Distribuidora Demo',1,1600,?,?,1)", today, expense, nowS());
+  moveStock(db, 1, db.val<number>("SELECT id FROM products WHERE name='Snack salado'"), 10, "compra", { note: "Distribuidora Demo", purchaseId: purchase, costCents: 1600, expiresOn: addDays(today, 15) });
   seedHistory(db, features, 60);
+}
+
+/** Personale, chiavi e scadenze di prova. I pagamenti si gestiscono dal mese corrente. */
+function seedStaff(db: Db, today: string) {
+  const month = today.slice(0, 7);
+  const people: [number | null, string, string, string, string | null, number, number][] = [
+    [1, "Rosa", "Administradora", "planilla", null, 250000, 1300],
+    [2, "Carla", "Recepcionista", "planilla", addDays(today, 20), 150000, 1300],
+    [3, "Doris", "Limpieza", "planilla", null, 120000, 1300],
+    [4, "Juana", "Limpieza", "planilla", null, 120000, 1300],
+    [null, "Pedro", "Vigilante", "honorarios", null, 130000, 0],
+  ];
+  for (const [user, name, position, contract, ends, salary, pension] of people) {
+    const id = db.insert("INSERT INTO employees(user_id,name,position,contract,hired_on,contract_ends_on,created_at) VALUES(?,?,?,?,?,?,?)",
+      user, name, position, contract, addDays(today, -400), ends, nowS());
+    db.run("INSERT INTO employee_pay(employee_id,from_month,salary_cents,pension_bp) VALUES(?,?,?,?)", id, month, salary, pension);
+  }
+  const keys: [string, string, string | null, number | null][] = [
+    ["M-1", "Llave maestra", null, 1], ["M-2", "Llave maestra (copia)", null, null], ["ALM", "Almacén de limpieza", null, 3],
+    ["CAJA", "Caja fuerte", null, 1], ["101-A", "Habitación 101", "101", null], ["PUERTA", "Puerta principal", null, 5],
+  ];
+  for (const [code, label, room, holder] of keys) {
+    const id = db.insert("INSERT INTO keys(code,label,room_id) VALUES(?,?,(SELECT id FROM rooms WHERE number=?))", code, label, room);
+    if (holder) db.run("INSERT INTO key_loans(key_id,employee_id,given_at,given_by) VALUES(?,?,?,1)", id, holder, nowS());
+  }
+  const reminders: [string, string, string, string, number][] = [
+    ["Declaración mensual IGV y Renta", "sunat", addDays(today, 3), "mensual", 5],
+    ["Pago de AFP / ONP", "planilla", addDays(today, 12), "mensual", 5],
+    ["Renovar certificado ITSE", "municipal", addDays(today, 45), "nunca", 30],
+  ];
+  for (const [title, cat, due, repeat, notice] of reminders) {
+    db.run("INSERT INTO reminders(title,category,due_on,day,repeat,notice_days) VALUES(?,?,?,?,?,?)", title, cat, due, Number(due.slice(8)), repeat, notice);
+  }
+  for (const [k, v] of [["premio_bono_cents", "10000"], ["premio_mejor_cents", "5000"]]) db.run("INSERT INTO settings(key,value) VALUES(?,?)", k, v);
+  db.run("INSERT INTO complaints(employee_id,room_id,day,severity,note,created_at,user_id) VALUES(4,2,?,'leve','El huésped encontró cabellos en la ducha',?,2)", today, nowS());
 }
 
 /** Storico demo dei giorni passati (mai oggi), per vedere l'analisi con dati. Deterministico: stesso seme,

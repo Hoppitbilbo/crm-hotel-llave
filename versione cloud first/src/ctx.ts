@@ -42,8 +42,12 @@ export interface Ctx {
   /** Esegue fn in una transazione SQLite: o tutto o niente. fn deve essere sincrona. */
   tx<T>(fn: () => T): T;
   key(): Promise<CryptoKey>;
+  /** indirizzo pubblico di Llave: identifica l'installazione presso i servizi di notifica */
+  origin: string;
   /** credenciales de servicios externos, solo del lado del servidor */
   secrets: { decolecta?: string };
+  /** rilegge i moduli dopo un cambio in Configuración */
+  reload(): Promise<void>;
 }
 
 export function requireRole(u: User, ...roles: string[]) {

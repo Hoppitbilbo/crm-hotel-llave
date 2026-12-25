@@ -13,6 +13,7 @@
 // - Il periodo massimo (366 giorni) limita quanto una richiesta può occupare il server.
 
 import { type Ctx, type Features, requireRole } from "./ctx";
+import { forecast } from "./demand";
 import { igvSplit } from "./logic";
 import { DAY, type Db, addDays, bad, dayRange, isDate, nowS, settingInt, soles, todayPe } from "./util";
 import { type Table, toCsv, toXlsx } from "./xlsx";
@@ -128,8 +129,8 @@ function detail(db: Db, features: Features, r: Range) {
      FROM stays s JOIN tariffs t ON t.id=s.tariff_id JOIN room_types ty ON ty.id=t.type_id
      WHERE s.started_at>=? AND s.started_at<? GROUP BY t.id ORDER BY revenue_cents DESC`, r.a, r.b);
 
-  const products = db.all<{ name: string; category: string; price_cents: number; stock: number | null; min_stock: number; active: number; amenity: number; qty: number; revenue_cents: number; internal_qty: number }>(
-    `SELECT p.name, p.category, p.price_cents, p.stock, p.min_stock, p.active, p.amenity,
+  const products = db.all<{ name: string; category: string; price_cents: number; cost_cents: number | null; stock: number | null; min_stock: number; active: number; amenity: number; qty: number; revenue_cents: number; internal_qty: number }>(
+    `SELECT p.name, p.category, p.price_cents, p.cost_cents, p.stock, p.min_stock, p.active, p.amenity,
        COALESCE(SUM(CASE WHEN s.mode IN ('cargo','directa') THEN s.qty END),0) AS qty,
        COALESCE(SUM(CASE WHEN s.mode IN ('cargo','directa') THEN s.qty*s.unit_cents END),0) AS revenue_cents,
        COALESCE(SUM(CASE WHEN s.mode='interno' THEN s.qty END),0) AS internal_qty
@@ -517,7 +518,7 @@ function tables(db: Db, features: Features, r: Range): Table[] {
     name: "Productos",
     columns: [
       { key: "name", label: "Producto" }, { key: "category", label: "Categoría" }, { key: "qty", label: "Vendidos", type: "int" }, { key: "revenue_cents", label: "Ingresos", type: "money" },
-      { key: "internal_qty", label: "Uso interno", type: "int" }, { key: "price_cents", label: "Precio", type: "money" }, { key: "stock", label: "Stock", type: "int" }, { key: "min_stock", label: "Mínimo", type: "int" },
+      { key: "internal_qty", label: "Uso interno", type: "int" }, { key: "price_cents", label: "Precio", type: "money" }, { key: "cost_cents", label: "Costo promedio", type: "money" }, { key: "stock", label: "Stock", type: "int" }, { key: "min_stock", label: "Mínimo", type: "int" },
     ],
     rows: d.products,
     charts: [{ kind: "bar", title: "Productos que más venden (S/)", cat: "name", series: ["revenue_cents"], rows: 10 }],
@@ -590,6 +591,23 @@ function tables(db: Db, features: Features, r: Range): Table[] {
     rows: alerts,
   });
   return tabs;
+}
+
+/** Tabelle per Power BI: ultimi 366 giorni, senza riepiloghi e senza ospiti. Fuori anche i testi liberi (note delle
+ *  incidenze, descrizioni dei sueldos), dove può esserci il nome di qualcuno. */
+export function biTables(db: Db, features: Features): Table[] {
+  const to = todayPe();
+  const hidden: Record<string, string[]> = { Comprobantes: ["doc_type", "doc", "customer"], Incidencias: ["note"] };
+  const out = tables(db, features, mkRange(addDays(to, 1 - MAX_DAYS), to)).filter((t) => !["Resumen", "Por hora", "Alertas"].includes(t.name))
+    .map((t) => ({ ...t, columns: t.columns.filter((c) => !hidden[t.name]?.includes(c.key)) }));
+  const gastos = out.find((t) => t.name === "Gastos")!;
+  gastos.rows = gastos.rows.map((r) => (r.category === "personal" ? { ...r, description: "Personal" } : r));
+  out.push({
+    name: "Demanda prevista",
+    columns: [{ key: "day", label: "Fecha" }, { key: "hour", label: "Hora", type: "int" }, { key: "level", label: "Nivel" }, { key: "occupancy", label: "Ocupación prevista %", type: "num" }, { key: "special", label: "Día especial" }],
+    rows: forecast(db).week.flatMap((d) => d.hours.map((h, i) => ({ day: d.day, hour: i, level: h.level, occupancy: h.occupancy == null ? null : Math.round(h.occupancy * 100), special: d.special?.name }))),
+  });
+  return out;
 }
 
 /** Chiave per il CSV: nome del foglio senza accenti né spazi ("Por día" → "por-dia"). */

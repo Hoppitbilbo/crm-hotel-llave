@@ -1,14 +1,14 @@
 // Server Node per Llave (Hostinger VPS o hosting Node.js): un processo, un file SQLite, nessuna dipendenza esterna.
 // Serve le pagine da ./public (già compresse in memoria all'avvio) e le API /api/*.
 
-import { createReadStream, createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, statSync, unlinkSync } from "node:fs";
+import { createReadStream, createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { type IncomingMessage, type ServerResponse, createServer } from "node:http";
 import { extname, join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { pipeline } from "node:stream/promises";
 import { fileURLToPath } from "node:url";
 import { brotliCompressSync, constants as zc, createGzip, gzipSync } from "node:zlib";
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { Hotel, MAX_BODY } from "./hotel";
 import { Db } from "./util";
 
@@ -24,10 +24,22 @@ const KEEP_BACKUPS = Math.max(1, Number(env.LLAVE_BACKUPS ?? 7));
 
 // ---------- database ----------
 mkdirSync(join(DATA, "backups"), { recursive: true });
+/** Chiave di cifratura: LLAVE_KEY, oppure il file llave.key creato alla prima installazione.
+ *  Con un database già esistente non se ne crea mai una nuova: i dati cifrati diventerebbero illeggibili. */
+function fileKey(): string | undefined {
+  if (env.LLAVE_KEY?.trim()) return undefined;
+  const file = join(DATA, "llave.key");
+  if (!existsSync(file)) {
+    if (existsSync(join(DATA, "llave.db"))) return undefined;
+    writeFileSync(file, randomBytes(32).toString("hex") + "\n", { mode: 0o600 });
+  }
+  return readFileSync(file, "utf8").trim();
+}
+const KEY = fileKey();
 const sqlite = new DatabaseSync(join(DATA, "llave.db"));
 sqlite.exec(`PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;`);
 const db = new Db(sqlite);
-const hotel = new Hotel(db, env);
+const hotel = new Hotel(db, KEY ? { ...env, LLAVE_KEY: KEY } : env, KEY);
 
 // ---------- file statici: letti e compressi una volta sola ----------
 const TYPES: Record<string, string> = {
@@ -142,6 +154,15 @@ const server = createServer(async (req, res) => {
       res.writeHead(200, { "content-type": "text/plain" }).end("ok");
       return;
     }
+    if (path === "/tls-check") {
+      const id = hotel.tlsCheck(new URLSearchParams((req.url ?? "").split("?")[1]).get("domain"));
+      res.writeHead(id ? 200 : 404, { ...SECURITY, "content-type": "text/plain", "cache-control": "no-store" }).end(id ?? "");
+      return;
+    }
+    if (TRUST_PROXY && req.headers["x-forwarded-proto"] === "http" && req.method === "GET" && req.headers.host === hotel.httpsDomain()) {
+      res.writeHead(302, { location: `https://${req.headers.host}${req.url}`, "cache-control": "no-store" }).end();
+      return;
+    }
     const a = (req.method === "GET" || req.method === "HEAD") && ASSETS.get(path);
     if (a) return serveAsset(req, res, a);
     res.writeHead(404, { ...SECURITY, "content-type": "text/plain; charset=utf-8" }).end("No encontrado");
@@ -186,6 +207,7 @@ try {
   process.exit(1);
 }
 setInterval(() => { try { hotel.tickPse(); } catch (e) { console.error("Cola SUNAT:", e); } }, 4000);
+setInterval(() => { hotel.tickPush().catch((e) => console.error("Avisos:", e)); }, 60_000);
 setTimeout(daily, 60_000);
 setInterval(daily, 24 * 3600_000);
 

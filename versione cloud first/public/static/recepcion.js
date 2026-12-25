@@ -89,8 +89,10 @@ async function init() {
   const tabs = [["tablero", "Tablero"], ["caja", "Caja"]];
   // sin SUNAT la pestaña queda solo si hay comprobantes antiguos que consultar
   if (S.me.features.sunat || S.me.has_receipts) tabs.push(["comprobantes", "Comprobantes"]);
-  tabs.push(["streaming", "Streaming"]);
-  if (S.me.role === "admin") tabs.push(["hoy", "Hoy"], ["analisis", "Análisis"], ["usuarios", "Usuarios"], ["registro", "Registro"]);
+  import("/static/demanda.js").then((m) => m.watch($("#demand"), () => (location.hash = "demanda"))).catch(console.warn);
+  tabs.push(["demanda", "Demanda"], ["streaming", "Streaming"]);
+  if (S.me.role === "admin") tabs.push(["almacen", "Almacén"], ["hoy", "Hoy"], ["analisis", "Análisis"], ["personal", "Personal"], ["usuarios", "Usuarios"], ["registro", "Registro"], ["configuracion", "Configuración"]);
+  else tabs.push(["personal", "Llaves y quejas"]);
   $("#tabs").innerHTML = tabs.map(([k, l]) => `<button data-tab="${k}">${l}</button>`).join("");
   $("#tabs").onclick = (e) => { const b = e.target.closest("[data-tab]"); if (b) location.hash = b.dataset.tab; };
   window.addEventListener("hashchange", () => setTab(location.hash.slice(1)));
@@ -108,14 +110,16 @@ async function init() {
   tick();
 }
 
-function setTab(t) {
+/** La dirección puede llevar una sección: #personal/pagos */
+function setTab(hash) {
+  let [t, section] = hash.split("/");
   const allowed = [...document.querySelectorAll("[data-tab]")].map((b) => b.dataset.tab);
   if (!allowed.includes(t)) t = "tablero";
   S.tab = t;
   document.querySelectorAll("[data-tab]").forEach((b) => b.classList.toggle("on", b.dataset.tab === t));
   document.querySelectorAll("main > section").forEach((s) => (s.hidden = s.id !== "v-" + t));
   closeDrawer();
-  ({ tablero: renderBoard, caja: renderCaja, comprobantes: renderReceipts, streaming: renderStreaming, hoy: renderToday, analisis: renderAnalysis, usuarios: renderUsers, registro: renderAudit })[t]();
+  ({ tablero: renderBoard, caja: renderCaja, comprobantes: renderReceipts, streaming: renderStreaming, hoy: renderToday, analisis: renderAnalysis, almacen: renderWarehouse, demanda: renderDemand, personal: renderStaff, usuarios: renderUsers, registro: renderAudit, configuracion: renderConfig })[t](section);
 }
 
 async function refresh() {
@@ -175,9 +179,9 @@ function renderBoard() {
   if (!S.board) return;
   const al = S.board.alerts;
   $("#alerts").innerHTML = al.length
-    ? al.map((a) => `<button type="button" class="alert ${a.level}" ${a.room_id ? `data-room="${a.room_id}"` : "disabled"}>${a.level === "alta" ? ICON.eye : ICON.clock}<span>${esc(a.text)}</span></button>`).join("")
+    ? al.map((a) => `<button type="button" class="alert ${a.level}" ${a.room_id ? `data-room="${a.room_id}"` : a.section ? `data-section="${a.section}"` : "disabled"}>${a.level === "alta" ? ICON.eye : ICON.clock}<span>${esc(a.text)}</span></button>`).join("")
     : `<div class="calm">Sin alertas. Todo en orden.</div>`;
-  $("#alerts").onclick = (e) => { const a = e.target.closest("[data-room]"); if (a) openRoom(+a.dataset.room); };
+  $("#alerts").onclick = (e) => { const a = e.target.closest("[data-room], [data-section]"); if (a) a.dataset.room ? openRoom(+a.dataset.room) : (location.hash = a.dataset.section); };
 
   const rooms = S.board.rooms;
   const counts = Object.fromEntries(ORDER.map((s) => [s, rooms.filter((r) => r.state === s).length]));
@@ -471,16 +475,10 @@ async function renderCaja() {
       ${S.me.role !== "admin" ? `<p class="muted">Cierre ciego: cuenta el efectivo sin ver lo esperado. La diferencia la revisa el administrador.</p>` : ""}</div>`;
   }
 
-  const stock = S.me.role === "admin" ? `<h4 class="sub">Stock</h4><div class="panel"><table class="tbl"><thead><tr><th>Producto</th><th class="r">Precio</th><th class="r">Stock</th><th class="r">Mínimo</th><th></th></tr></thead><tbody>
-      ${S.products.filter((p) => p.stock !== null).map((p) => `<tr><td>${esc(p.name)}${p.amenity ? ' <span class="dark-muted">· insumo</span>' : ""}</td><td class="r mono">${money(p.price_cents)}</td>
-        <td class="r mono" style="${p.stock <= p.min_stock ? "color:var(--bad)" : ""}">${p.stock}</td><td class="r mono">${p.min_stock}</td>
-        <td class="r"><button class="dbtn" data-stock="${p.id}">Ajustar</button></td></tr>`).join("")}</tbody></table></div>` : "";
-
   el.innerHTML = `<h2 class="sec">Caja</h2><div class="grid2">
     <div>${cats.map((c) => `<div class="cat">${esc(c)}</div><div class="pos">${sale.filter((p) => p.category === c).map((p) => `
         <button class="prod ${p.stock !== null && p.stock <= p.min_stock ? "low" : ""}" data-add="${p.id}" ${p.stock !== null && p.stock <= 0 ? "disabled" : ""}>
-          <b>${esc(p.name)}</b><span class="mono">${money(p.price_cents)}</span><small>${p.stock === null ? "servicio" : `stock ${p.stock}`}</small></button>`).join("")}</div>`).join("")}
-      ${stock}</div>
+          <b>${esc(p.name)}</b><span class="mono">${money(p.price_cents)}</span><small>${p.stock === null ? "servicio" : `stock ${p.stock}`}</small></button>`).join("")}</div>`).join("")}</div>
     <div style="display:grid;gap:14px">
       <div class="panel paper" id="cartPanel"><span class="lbl">Venta directa</span>${cartHtml}
         ${POS.cart.size ? `<div class="d-sec"><label>Pago</label>${methodSeg(POS)}</div>${receiptBlock(POS, total)}
@@ -490,11 +488,10 @@ async function renderCaja() {
   const cp = $("#cartPanel", el);
   bindInputs(cp, POS);
   el.onclick = async (e) => {
-    const a = e.target.closest("[data-add]"), q = e.target.closest("[data-q]"), st = e.target.closest("[data-set]"), sk = e.target.closest("[data-stock]");
+    const a = e.target.closest("[data-add]"), q = e.target.closest("[data-q]"), st = e.target.closest("[data-set]");
     if (a) { const id = +a.dataset.add; POS.cart.set(id, (POS.cart.get(id) || 0) + 1); return renderCaja(); }
     if (q) { const id = +q.dataset.q, n = (POS.cart.get(id) || 0) + +q.dataset.d; n > 0 ? POS.cart.set(id, n) : POS.cart.delete(id); return renderCaja(); }
     if (st) { setPath(POS, st.dataset.set, st.dataset.val); return renderCaja(); }
-    if (sk) return adjustStock(+sk.dataset.stock);
     try {
       if (e.target.id === "sell") {
         e.target.disabled = true;
@@ -512,17 +509,6 @@ async function renderCaja() {
         refresh(); renderCaja();
       }
     } catch (err) { fail(err); e.target.disabled = false; }
-  };
-}
-
-function adjustStock(id) {
-  const p = S.products.find((x) => x.id === id);
-  const m = modal(`<h3>${esc(p.name)}</h3><p class="muted">Stock actual: ${p.stock}. Usa números negativos para mermas.</p>
-    <div class="row"><label class="field"><span>Cantidad (+/−)</span><input id="sd" class="mono" inputmode="numeric" placeholder="+24"></label>
-    <label class="field"><span>Motivo</span><input id="sr" placeholder="Compra a proveedor"></label></div>
-    <div class="actions"><button class="btn ghost" data-close>Cancelar</button><button class="btn dark" id="sok">Guardar</button></div>`);
-  $("#sok", m.el).onclick = async () => {
-    try { await api("POST", `/products/${id}/stock`, { delta: parseInt($("#sd", m.el).value, 10) || 0, reason: $("#sr", m.el).value }); m.close(); toast("Stock actualizado"); renderCaja(); } catch (e) { fail(e); }
   };
 }
 
@@ -691,9 +677,28 @@ function renderAnalysis() {
   import("/static/analisis.js").then((m) => m.render($("#v-analisis"))).catch(fail);
 }
 
+// ---------- personal (módulo aparte; recepción solo ve llaves y quejas) ----------
+function renderStaff(section) {
+  import("/static/personal.js").then((m) => m.render($("#v-personal"), section, S.me.role)).catch(fail);
+}
+
+// ---------- almacén (módulo aparte, solo administración) ----------
+function renderWarehouse() {
+  import("/static/almacen.js").then((m) => m.render($("#v-almacen"))).catch(fail);
+}
+
+// ---------- demanda prevista ----------
+function renderDemand() {
+  import("/static/demanda.js").then((m) => m.render($("#v-demanda"))).catch(fail);
+}
+
 // ---------- usuarios ----------
 const ROLES = [["recepcion", "Recepción"], ["limpieza", "Limpieza"], ["admin", "Administración"]];
 const roleName = (r) => (ROLES.find(([k]) => k === r) || [r, r])[1];
+
+function renderConfig() {
+  import("/static/configuracion.js").then((m) => m.render($("#v-configuracion"))).catch(fail);
+}
 
 async function renderUsers() {
   const el = $("#v-usuarios");

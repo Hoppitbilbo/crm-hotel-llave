@@ -65,6 +65,62 @@ I suggerimenti sono regole semplici, e ognuna scrive il numero su cui si basa: n
 
 Il modulo dell'interfaccia (`public/static/analisis.js`, senza librerie) si scarica solo quando un amministratore apre la scheda.
 
+## Personale, chiavi e promemoria
+
+Scheda **Personal**, per l'amministrazione. La reception vede solo **Llaves** (consegna e riceve) e **Quejas** (registra), senza vedere stipendi né punti.
+
+| Sezione | Cosa fa |
+|---|---|
+| Equipo | Scheda di ogni persona (mansione, contratto, stipendio), collegata al suo utente di Llave. **Cesar** chiude subito accesso e sessioni e avvisa se ha chiavi da restituire. Documento, conto bancario e contatto di emergenza sono cifrati; vederli resta nel Registro |
+| Pagos | Conto di ogni mese: stipendio per giorni su 30, più extra, meno sconti e ritenuta ONP/AFP. Pagamenti e acconti non possono superare quanto resta da pagare |
+| Llaves | Chi ha ogni chiave fisica, da quando, storico e smarrimenti |
+| Premios | Punti di ogni addetta alle pulizie per mese, bono proposto e migliore del mese |
+| Quejas | Lamentele degli ospiti sulla pulizia; contano solo quelle confermate dall'amministratore |
+| Recordatorios | Scadenze SUNAT, planilla, comune e altre, con ripetizione e modelli |
+
+Il giorno di paga e i giorni di anticipo si scelgono in Pagos (predefiniti: giorno 30, 3 giorni prima). L'avviso degli stipendi resta finché tutti sono pagati.
+
+Gli avvisi (stipendi, scadenze, contratti in chiusura, stipendi del mese prima non pagati, chiavi non restituite) appaiono nelle Alertas del Tablero, solo per gli amministratori. Llave non invia e-mail né WhatsApp.
+
+- **Un pagamento, un gasto.** Ogni pagamento crea il suo gasto "personal" nella stessa transazione; si cancella solo da Pagos. Non registrare gli stessi stipendi anche a mano in Análisis.
+- **Premi delle pulizie.** 100 punti, meno pulizie lente (fino a −20) e incomplete (fino a −20) in proporzione, −10 per queja lieve e −25 per grave, +1 per reporte (fino a +5). Da 90 il bono intero, da 75 la metà; il premio va alla migliore con almeno 90. Gli importi partono da 0 e si mettono in "Cambiar reglas". Niente si paga da solo: l'amministratore lo assegna e passa in Pagos come bono.
+- **Un aumento non cambia il passato.** Lo stipendio vale da un mese in poi; i precedenti conservano il loro.
+- **Calcolo orientativo.** Non calcola renta de quinta, EsSalud, gratificación né CTS: quegli importi li dà il contador e si registrano come concetto.
+- **Le date SUNAT le mette l'amministratore**, perché dipendono dall'ultima cifra del RUC. Con "Hecho" Llave propone la successiva e si può correggere.
+- I ruoli restano tre (amministrazione, reception, pulizie) e si cambiano in **Usuarios**.
+
+## Magazzino
+
+Scheda **Almacén**, solo per l'amministrazione: bibite, cibo, snack, preservativi, servizi extra e materiali.
+
+- **Prodotti:** prezzo, costo medio, margine, scorta, minimo e quanto ordinare. Un servizio extra non ha scorta.
+- **Importa da Excel** (.xlsx o .csv): costo unitario o di confezione, in soles, dollari o euro, e prezzo di vendita. Riconosce le colonne, mostra tutto prima di salvare e può calcolare i prezzi dal margine. Il file si legge nel browser; "Descargar mis productos" dà il formato pronto da modificare.
+- **Tipo di cambio:** si scrive a mano o con "Traer de internet" (mercato, una volta al giorno, [Exchange Rate API](https://www.exchangerate-api.com)); non è quello ufficiale SUNAT e si salva solo confermando.
+- **Costo di listino e costo pagato** sono distinti: il primo (Excel o scheda) dà margine e proiezioni; la media degli acquisti valuta la scorta.
+- **Proiezioni:** vendite, acquisti, IGV e guadagno fino a 24 mesi, provando prezzi, quantità, dollaro e aumento dei costi.
+- **Acquisti:** più prodotti insieme, con fornitore e scadenza. Ogni acquisto crea il suo gasto "insumos"; si annulla solo da Almacén.
+- **Inventario:** si scrive quanto contato e Llave registra la differenza, senza perdere le vendite fatte mentre si contava.
+- **Uscite:** scaduto, rotto, omaggio… con motivo. Contano come perdita.
+- **Un solo registro.** Vendite, addebiti alle stanze e uso delle pulizie passano da `moveStock()` in `src/stock.ts`: la somma dei movimenti è sempre la scorta.
+- **Avvisi** nel Tablero: scorta bassa e prodotti che scadono entro 30 giorni (si suppone che esca prima il più vecchio).
+- Annullare un comprobante non rimette i prodotti in magazzino: se tornano, correggi contando l'inventario.
+
+## Domanda prevista
+
+- **Avviso:** un triangolo giallo lampeggia in reception e sul telefono delle pulizie quando si prevede alta domanda nelle prossime 12 ore. "Entendido" ferma il lampeggio.
+- **Notifica a telefono bloccato:** ognuno la attiva sul proprio telefono: menu dell'hotel → **Avisos en este teléfono** → Activar → Probar. Serve https; su iPhone (iOS 16.4 o successivo) prima bisogna aggiungere Llave alla schermata Home. Una per fascia, mai tra le 22 e le 8. Google, Apple o Mozilla ricevono solo un segnale senza testo.
+- **Scheda Demanda:** prossimi 7 giorni per ora e 12 mesi per giorno, con il motivo di ogni livello.
+- **Come decide** (`src/forecast.ts`, senza machine learning): stesso giorno e ora delle ultime 8 settimane → feriado, vigilia o giorno di paga → stesse date dell'anno scorso → 85% critica; 70%, o tra il 10% di ore più piene di questo hotel, alta. Servono circa 3 settimane di turni.
+- La scheda mostra quanti avvisi sarebbero stati giusti nelle ultime 4 settimane.
+
+## Power BI
+
+In **Análisis → Power BI** l'amministrazione crea una chiave e scarica `llave.pbids`. Power BI Desktop chiede utente (`llave`) e password (la chiave), con autenticazione Basic, e mostra le tabelle degli ultimi 12 mesi.
+
+- Solo lettura. Niente dati degli ospiti né note. La chiave si cambia o si disattiva quando vuoi.
+- Nella rete dell'hotel basta Power BI Desktop.
+- **Aggiornamento automatico online** (Llave pubblicata con https, vedi "Pubblicare su Hostinger"): pubblica il report → su app.powerbi.com apri le impostazioni del modello semantico → *Credenziali origine dati*: Base, utente `llave` e la chiave → *Aggiornamento pianificato* (fino a 8 al giorno con Pro). Non serve il gateway. Senza https pubblico, installa il gateway dati di Microsoft su un PC dell'hotel.
+
 ## Struttura
 
 - `src/server.ts`: server HTTP. File statici precompressi, API, coda SUNAT ogni 4 s, manutenzione e backup giornalieri.
@@ -73,6 +129,7 @@ Il modulo dell'interfaccia (`public/static/analisis.js`, senza librerie) si scar
 - `src/billing.ts`: l'incasso. È l'unico punto che decide se emettere un comprobante (SUNAT) o registrare solo il pagamento.
 - `src/rooms.ts`, `cash.ts`, `pos.ts`, `sunat.ts`, `cleaning.ts`, `streaming.ts`, `report.ts`: le funzioni del gestionale.
 - `src/analytics.ts`: análisis, problemi, suggerimenti ed esportazione. `src/expenses.ts`: gastos. `src/xlsx.ts`: CSV ed Excel con grafici, senza dipendenze.
+- `src/staff.ts`: schede, cessazioni e pagamenti. `src/keys.ts`: chiavi fisiche. `src/reminders.ts`: promemoria. `src/awards.ts`: quejas e premi. `src/stock.ts`: magazzino. `src/catalog.ts`: importazione, prezzi e cambio. `public/static/hoja.js`: lettura di Excel e calcolo delle proiezioni.
 - `src/db.ts`: schema con versione (`PRAGMA user_version`). Le modifiche future si aggiungono in fondo a `MIGRATIONS`.
 - `public/`: interfaccia (HTML, CSS e JS senza framework).
 - `data/` (o `LLAVE_DATA_DIR`): `llave.db` e `backups/llave-AAAA-MM-GG.db.gz`.
@@ -81,7 +138,7 @@ Il modulo dell'interfaccia (`public/static/analisis.js`, senza librerie) si scar
 
 ```bash
 npm install
-cp .env.example .env      # poi compila LLAVE_KEY (openssl rand -hex 32) e LLAVE_ADMIN_PASSWORD
+cp .env.example .env      # facoltativo: senza .env si installa dal browser, con il codice che appare nel terminale
 npm run build
 npm start                 # http://localhost:3000
 ```
@@ -92,56 +149,21 @@ Per provare con dati di prova: `LLAVE_DEMO=1` su un database nuovo. Gli utenti d
 
 ### A. VPS Hostinger (consigliato)
 
-È l'opzione più semplice da gestire: il database resta in una cartella fissa e un aggiornamento non lo tocca.
+La configurazione si fa dal browser. Nel terminale del VPS (Ubuntu o Debian) si esegue solo l'installatore, una volta:
 
 ```bash
-# sul VPS (Ubuntu), una volta sola
-curl -fsSL https://deb.nodesource.com/setup_22.x | sudo bash -
-sudo apt install -y nodejs caddy
-sudo useradd -m -s /bin/bash llave
-sudo -u llave mkdir -p /home/llave/app /home/llave/data
+sudo bash deploy/instalar.sh      # dentro la cartella del progetto, copiata con scp o git clone
 ```
 
-Copia la cartella del progetto in `/home/llave/app` (senza `node_modules`, `dist` e `data`), per esempio con `scp` o `git clone`. Poi:
+Installa Node e Caddy, crea il servizio che parte da solo e alla fine mostra un indirizzo e un **codice di installazione**. Poi, nel browser:
 
-```bash
-cd /home/llave/app
-sudo -u llave cp .env.example .env && sudo -u llave nano .env   # LLAVE_KEY, LLAVE_ADMIN_PASSWORD, LLAVE_HOST=127.0.0.1, PORT=3000
-sudo -u llave npm ci && sudo -u llave npm run build
-```
+1. **Indirizzo sicuro.** Sul sito dove hai comprato il dominio crea un record A verso l'IP del server. Scrivi il dominio in Llave e premi **Verificar**: il certificato https si ottiene da solo.
+2. **Hotel e primo amministratore.** Llave crea la propria chiave di cifratura e ne mostra una copia una volta sola: conservala fuori dal server.
+3. **Configuración** (scheda solo per l'amministrazione): dati fiscali, tipi di stanza, stanze, tariffe, moduli, dominio, Power BI e avvisi.
 
-Servizio che riparte da solo, `/etc/systemd/system/llave.service`:
+Le scelte fatte in Configuración valgono più di `LLAVE_SUNAT`, `LLAVE_RENIEC` e `DECOLECTA_TOKEN` del `.env`. **L'invio a SUNAT è ancora una simulazione**: lascia spento quel modulo finché non si collega un PSE.
 
-```ini
-[Unit]
-Description=Llave
-After=network.target
-
-[Service]
-User=llave
-WorkingDirectory=/home/llave/app
-ExecStart=/usr/bin/node --disable-warning=ExperimentalWarning dist/server.mjs
-Restart=always
-
-[Install]
-WantedBy=multi-user.target
-```
-
-HTTPS automatico con Caddy, `/etc/caddy/Caddyfile` (il dominio deve già puntare all'IP del VPS):
-
-```
-llave.tuodominio.com {
-    reverse_proxy 127.0.0.1:3000
-}
-```
-
-```bash
-sudo systemctl enable --now llave
-sudo systemctl reload caddy
-journalctl -u llave -f        # log: al primo avvio scrive "Base nueva: entra con el usuario «admin»"
-```
-
-Per aggiornare: copia i file nuovi, poi `npm ci && npm run build && sudo systemctl restart llave`.
+Per aggiornare, copia la versione nuova ed esegui di nuovo lo stesso comando: prima di cambiare qualcosa salva una copia dei dati in `/home/llave/copias`. Se Caddy serviva già un altro sito, l'installatore non tocca la sua configurazione e indica cosa aggiungere. Registro del server: `journalctl -u llave -f`.
 
 ### B. Hosting Node.js di Hostinger (piani Business / Cloud)
 
@@ -149,14 +171,14 @@ Nel pannello hPanel: *Websites → Add website → Node.js app*. Carica la carte
 
 - Versione Node: **22.x** o superiore (serve almeno 22.13 per `node:sqlite`).
 - Build: `npm run build`. Start: `npm start`.
-- Variabili d'ambiente: le stesse di `.env.example`. `PORT` la imposta Hostinger: non definirla.
+- Variabili d'ambiente: solo `LLAVE_TRUST_PROXY=1` e `LLAVE_DATA_DIR`. `PORT` la definisce Hostinger: non metterla. Il resto si configura dal browser, con il codice di installazione che appare nel registro dell'app.
 - `LLAVE_DATA_DIR`: un percorso assoluto **fuori** dalla cartella dell'app, per esempio `/home/uXXXXXXX/llave-data`.
 
 **Da controllare prima di usarlo con dati veri:** dopo un secondo deploy, verifica che gli utenti creati e i turni ci siano ancora. Se la cartella dei dati viene cancellata a ogni deploy, usa il VPS.
 
 ## Utenti
 
-1. Entra con l'amministratore di `LLAVE_ADMIN_USER` / `LLAVE_ADMIN_PASSWORD`.
+1. Entra con l'amministratore creato durante l'installazione.
 2. Menu in alto a destra → **Cambiar contraseña**.
 3. Scheda **Usuarios** → **+ Nuevo usuario**: nome, utente (minuscole, senza spazi), password di almeno 8 caratteri, ruolo.
 4. Per togliere l'accesso a qualcuno: **Editar** → togli "Puede entrar". Le sue sessioni aperte si chiudono subito.
@@ -176,6 +198,7 @@ npm test                                          # regole pure (tempo extra, et
 npm run check                                     # TypeScript
 LLAVE_DEMO=1 npm start                            # su un database nuovo, poi in un altro terminale:
 python3 tests/api_smoke.py http://127.0.0.1:3000  # prova completa delle API, análisis ed export inclusi (si adatta ai moduli attivi)
+python3 tests/setup_smoke.py                      # installazione e Configuración
 ```
 
 Con `LLAVE_DEMO=1` il database nuovo contiene anche 60 giorni di storico inventato ma realistico (sempre uguale), perché l'analisi abbia qualcosa da mostrare. Lo storico include di proposito i casi da scoprire: martedì debole, mattine vuote, la 105 poco usata, guasti ripetuti nella 203, un'addetta più lenta, qualche differenza di cassa.

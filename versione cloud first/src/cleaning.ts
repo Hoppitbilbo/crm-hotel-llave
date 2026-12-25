@@ -1,6 +1,7 @@
 // Pulizie: la stanza torna in vendita solo con la checklist chiusa.
 
 import { type Ctx, isAdmin, requireRole } from "./ctx";
+import { moveStock } from "./stock";
 import { type Db, DAY, arr, audit, bad, conflict, forbidden, int, minutesBetween, notFound, nowS, obj, optInt, optStr, parseTs, settingInt, str, ts } from "./util";
 
 export function queue(c: Ctx) {
@@ -187,8 +188,10 @@ export function finish(c: Ctx) {
     }
     for (const u of used) {
       if (u.qty < 1) continue;
-      if (db.val<number | null>("SELECT id FROM products WHERE id=? AND amenity=1", u.product_id) != null) {
-        db.run("UPDATE products SET stock=MAX(COALESCE(stock,0)-?,0) WHERE id=?", u.qty, u.product_id);
+      const p = db.one<{ stock: number | null }>("SELECT stock FROM products WHERE id=? AND amenity=1", u.product_id);
+      if (p) {
+        // la pulizia si chiude anche se la scorta registrata è più bassa di quanto usato
+        moveStock(db, c.user.id, u.product_id, -Math.min(u.qty, p.stock ?? 0), "interno", { note: `habitación ${h.number}` });
         db.run("INSERT INTO sales(product_id,qty,unit_cents,mode,created_at,user_id) VALUES(?,?,0,'interno',?,?)", u.product_id, u.qty, nowS(), c.user.id);
       }
     }

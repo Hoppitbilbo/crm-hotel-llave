@@ -2,7 +2,7 @@
 
 import { type Ctx, requireRole } from "./ctx";
 import { MIN_PASSWORD, hashPassword, verifyPassword } from "./crypto";
-import { audit, bad, bool, clean, conflict, forbidden, notFound, optInt, optStr, str } from "./util";
+import { type Db, audit, bad, bool, clean, conflict, forbidden, notFound, optInt, optStr, str } from "./util";
 
 const ROLES = ["admin", "recepcion", "limpieza"];
 const USERNAME = /^[a-z0-9._-]{3,32}$/;
@@ -10,6 +10,34 @@ const USERNAME = /^[a-z0-9._-]{3,32}$/;
 function checkPassword(pw: string) {
   if (pw.length < MIN_PASSWORD) throw bad(`La contraseña debe tener al menos ${MIN_PASSWORD} caracteres`);
   if (pw.length > 128) throw bad("Contraseña demasiado larga");
+}
+
+/** Da chiamare prima di togliere un amministratore attivo. */
+function assertOtherAdmin(db: Db) {
+  if (db.val("SELECT COUNT(*) FROM users WHERE role='admin' AND active=1") <= 1) {
+    throw conflict("Debe quedar al menos un administrador activo");
+  }
+}
+
+/** Toglie l'accesso e chiude le sessioni aperte. Dentro una transazione. false se l'accesso era già tolto. */
+export function revokeAccess(c: Ctx, id: number): boolean {
+  const { db } = c;
+  const u = db.one<{ username: string; role: string; active: number }>("SELECT username,role,active FROM users WHERE id=?", id);
+  if (!u) throw notFound("Usuario no encontrado");
+  if (!u.active) return false;
+  if (id === c.user.id) throw forbidden("No puedes quitarte el acceso a ti mismo");
+  if (u.role === "admin") assertOtherAdmin(db);
+  db.run("UPDATE users SET active=0 WHERE id=?", id);
+  db.run("DELETE FROM sessions WHERE user_id=?", id);
+  audit(db, c.user.id, "usuario_cambio", null, `${u.username} · desactivado`);
+  return true;
+}
+
+/** Primo amministratore: stesse regole degli utenti creati dopo. */
+export function checkNew(name: string | null, username: string, password: string) {
+  if (!name || name.length < 2) throw bad("Escribe el nombre");
+  if (!USERNAME.test(username)) throw bad("Usuario: de 3 a 32 letras minúsculas, números, punto o guion, sin espacios");
+  checkPassword(password);
 }
 
 export function list(c: Ctx) {
@@ -50,10 +78,7 @@ export async function upsert(c: Ctx) {
     const cur = db.one<{ role: string; active: number }>("SELECT role,active FROM users WHERE id=?", id);
     if (!cur) throw notFound("Usuario no encontrado");
     if (id === c.user.id && (!active || role !== "admin")) throw forbidden("No puedes quitarte el acceso de administrador a ti mismo");
-    const losesAdmin = cur.role === "admin" && cur.active === 1 && (role !== "admin" || !active);
-    if (losesAdmin && db.val("SELECT COUNT(*) FROM users WHERE role='admin' AND active=1") <= 1) {
-      throw conflict("Debe quedar al menos un administrador activo");
-    }
+    if (cur.role === "admin" && cur.active === 1 && (role !== "admin" || !active)) assertOtherAdmin(db);
     db.run("UPDATE users SET name=?, username=?, role=?, active=? WHERE id=?", name, username, role, active, id);
     if (hash) db.run("UPDATE users SET pass_hash=? WHERE id=?", hash, id);
     // con una nuova password, un ruolo diverso o l'accesso tolto, le sessioni aperte si chiudono
