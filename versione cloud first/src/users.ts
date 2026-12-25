@@ -33,6 +33,13 @@ export function revokeAccess(c: Ctx, id: number): boolean {
   return true;
 }
 
+/** Primo amministratore: stesse regole degli utenti creati dopo. */
+export function checkNew(name: string | null, username: string, password: string) {
+  if (!name || name.length < 2) throw bad("Escribe el nombre");
+  if (!USERNAME.test(username)) throw bad("Usuario: de 3 a 32 letras minúsculas, números, punto o guion, sin espacios");
+  checkPassword(password);
+}
+
 export function list(c: Ctx) {
   requireRole(c.user, "admin");
   return {

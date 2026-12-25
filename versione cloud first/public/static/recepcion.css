@@ -317,3 +317,10 @@ button.dm { cursor: pointer; }
   .d-head { margin-left: -16px; margin-right: -16px; padding-left: 16px; }
   .watermark { display: none; }
 }
+
+/* Configuración */
+.cf-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.cf-type { margin-bottom: 12px; }
+.cf-type .panel { margin: 10px 0 0; box-shadow: none; }
+.cf-head, .cf-rooms { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.cf-rooms { margin-top: 10px; }

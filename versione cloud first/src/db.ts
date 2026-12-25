@@ -230,6 +230,11 @@ const MIGRATIONS = [
    ALTER TABLE products ADD COLUMN ref_units INTEGER;
    ALTER TABLE products ADD COLUMN ref_currency TEXT;
    ALTER TABLE products ADD COLUMN plan_units INTEGER;`,
+  // v8 · telefoni che ricevono gli avvisi di alta domanda. notified_until: fine dell'ultima fascia già avvisata
+  `CREATE TABLE push_subscriptions(
+     id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id), endpoint TEXT NOT NULL UNIQUE, origin TEXT NOT NULL,
+     notified_until TEXT, created_at TEXT NOT NULL);
+   CREATE INDEX ix_push_user ON push_subscriptions(user_id);`,
 ];
 
 export function migrate(db: Db) {

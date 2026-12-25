@@ -11,7 +11,7 @@
     "start": "node --disable-warning=ExperimentalWarning dist/server.mjs",
     "dev": "npm run build && npm start",
     "check": "tsc --noEmit",
-    "test": "node --test --experimental-strip-types tests/logic.test.ts tests/export.test.ts tests/import.test.ts tests/forecast.test.ts"
+    "test": "node --test --experimental-strip-types tests/logic.test.ts tests/export.test.ts tests/import.test.ts tests/forecast.test.ts tests/push.test.ts"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

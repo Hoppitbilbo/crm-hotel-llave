@@ -15,7 +15,8 @@ function compute(db: Db) {
   const h = history(stays, db.val<number>("SELECT COUNT(*) FROM rooms"), today);
   const f = forecaster(h);
   const days = Array.from({ length: 365 }, (_, i) => ({ day: addDays(today, i), ...f.day(addDays(today, i)) }));
-  const flat = days.slice(0, 8).flatMap((d) => d.hours);
+  // da ieri: una fascia che passa la mezzanotte resta la stessa anche dopo le 00:00
+  const flat = [f.day(addDays(today, -1)), ...days.slice(0, 8)].flatMap((d) => d.hours);
   return {
     today, history_days: h.days.size, accuracy: accuracy(h),
     week: days.slice(0, 7).map((d) => ({ day: d.day, special: d.special, hours: d.hours })),
@@ -25,7 +26,7 @@ function compute(db: Db) {
       const peak = d.hours.reduce((a, b) => ((b.occupancy ?? 0) > (a.occupancy ?? 0) ? b : a));
       return { day: d.day, special: d.special?.name ?? null, level, windows: ws.map((w) => [w.from, w.to]), occupancy: peak.occupancy, why: peak.why };
     }),
-    windows: windows(flat).map((w) => ({ level: w.level, occupancy: w.occupancy, start: peAt(today, w.from), end: peAt(today, w.to), why: flat[w.from].why.slice(1) })),
+    windows: windows(flat).map((w) => ({ level: w.level, occupancy: w.occupancy, start: peAt(today, w.from - 24), end: peAt(today, w.to - 24), why: flat[w.from].why.slice(1) })),
   };
 }
 

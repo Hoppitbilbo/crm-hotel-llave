@@ -86,6 +86,7 @@ export const keyLogo = `<svg viewBox="0 0 24 24" width="22" height="22" fill="no
 const ROLE = { admin: "Administración", recepcion: "Recepción", limpieza: "Limpieza" };
 const chevron = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>`;
 const lockIcon = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>`;
+const bellIcon = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>`;
 const exitIcon = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>`;
 
 /** Botón del hotel arriba a la derecha: abre un menú con el usuario y "Salir". */
@@ -93,6 +94,7 @@ export function hotelMenu(root, me) {
   root.innerHTML = `<button class="hotel" type="button" aria-haspopup="menu" aria-expanded="false"><span><b>${esc(me.hotel || "Llave")}</b><small>${esc(me.sede || "")}</small></span>${chevron}</button>
     <div class="menu" role="menu" hidden>
       <div class="menu-user"><b>${esc(me.name)}</b><small>${esc(ROLE[me.role] || me.role)}</small></div>
+      <button type="button" role="menuitem" data-push>${bellIcon} Avisos en este teléfono</button>
       <button type="button" role="menuitem" data-pass>${lockIcon} Cambiar contraseña</button>
       <button type="button" role="menuitem" data-logout>${exitIcon} Salir</button>
     </div>`;
@@ -102,6 +104,7 @@ export function hotelMenu(root, me) {
   document.addEventListener("click", (e) => { if (!root.contains(e.target)) set(false); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") set(false); });
   root.querySelector("[data-logout]").onclick = async () => { await api("POST", "/logout"); location.href = "/"; };
+  root.querySelector("[data-push]").onclick = () => { set(false); import("/static/avisos.js").then((m) => m.open()).catch(fail); };
   root.querySelector("[data-pass]").onclick = () => { set(false); changePassword(); };
 }
 

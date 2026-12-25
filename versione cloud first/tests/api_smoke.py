@@ -485,7 +485,10 @@ ok("importación: todo o nada, dólares por paquete, sin duplicados, solo admini
 print("Demanda y Power BI")
 d = adm.call("GET", "/api/demand")
 assert len(d["year"]) == 365 and len(d["week"]) == 7 and all(len(x["hours"]) == 24 for x in d["week"])
-assert d["accuracy"]["days"] > 0 and 20 < sum(x["level"] in ("alta", "critica") for x in d["year"]) < 200, "un aviso casi diario no sirve"
+# la regla marca el 10 % de horas más llenas: según la fecha caen en 3 o 4 días de la semana, por eso se miden las horas
+horas = sum(b - a for x in d["year"] for a, b in x["windows"]) / (365 * 24)
+dias = sum(x["level"] in ("alta", "critica") for x in d["year"])
+assert d["accuracy"]["days"] > 0 and 0.01 < horas < 0.12 and dias < 365 * 5 / 7, f"demasiados avisos o ninguno: {horas:.1%} de las horas, {dias} días"
 rec.call("GET", "/api/demand")
 lim = Client("doris", "doris1234")
 lim.call("GET", "/api/demand", expect=403)
@@ -524,4 +527,20 @@ for _ in range(10):
     bi("mala")
 assert bi("mala")[0] == 429
 ok("demanda por hora y año; Power BI solo con clave, revocable, sin datos de huéspedes")
+
+print("Avisos al teléfono")
+ep = "https://fcm.googleapis.com/fcm/send/prueba-inexistente"
+assert len(lim.call("GET", "/api/push/key")["key"]) == 87 and lim.call("GET", "/api/push/key") == adm.call("GET", "/api/push/key")
+for malo in ["http://169.254.169.254/x", "https://localhost/x", "https://fcm.googleapis.com.evil.com/x", None]:
+    lim.call("POST", "/api/push", {"endpoint": malo}, 400)
+lim.call("POST", "/api/push/test", {"endpoint": ep}, 404)
+lim.call("POST", "/api/push", {"endpoint": ep})
+rec.call("POST", "/api/push/test", {"endpoint": ep}, 404)
+rec.call("POST", "/api/push", {"endpoint": ep})
+lim.call("POST", "/api/push/test", {"endpoint": ep}, 404)
+rec.call("POST", "/api/push/off", {"endpoint": ep})
+rec.call("POST", "/api/push/test", {"endpoint": ep}, 404)
+if DB:
+    assert db_val("SELECT COUNT(*) FROM push_subscriptions") == 0 and "BEGIN" not in db_val("SELECT value FROM settings WHERE key='push_private_enc'")
+ok("solo servicios conocidos, cada uno su teléfono")
 print("TODO OK")

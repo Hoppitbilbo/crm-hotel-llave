@@ -1,4 +1,5 @@
 // Llave — demanda prevista: aviso con triángulo (todas las pantallas) y calendario de la semana y del año.
+import { sync } from "/static/avisos.js";
 import { api, esc, fail, modal } from "/static/common.js";
 
 const TZ = "America/Lima";
@@ -34,6 +35,7 @@ export function watch(root, open) {
   };
   const quiet = () => !document.hidden && load().catch(() => {});
   quiet();
+  sync().catch(() => {}); // si falla, se reintenta al abrir otra vez
   setInterval(quiet, 5 * 60_000);
   document.addEventListener("visibilitychange", quiet);
 }

@@ -7,6 +7,7 @@
 <title>Llave · Ingreso</title>
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icon-192.png">
 <link rel="stylesheet" href="/static/base.css">
 <style>
   body { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center;
@@ -51,6 +52,8 @@
 <script type="module">
   import { api, keyLogo } from "/static/common.js";
   document.getElementById("brand").innerHTML = keyLogo + "<span>Llave</span>";
+  // base vacía: primero la instalación
+  api("GET", "/setup").then((s) => { if (s.needed) location.replace("/instalar"); }).catch(() => {});
   const f = document.getElementById("f"), u = document.getElementById("u"), p = document.getElementById("p");
   const msg = document.getElementById("msg"), go = document.getElementById("go"), eye = document.getElementById("eye");
   u.value = localStorage.getItem("llave_user") || "";
