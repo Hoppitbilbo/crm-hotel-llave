@@ -10,10 +10,12 @@ import * as cleaning from "./cleaning";
 import { type Ctx, type Features, type Module, type User, parseFeatures } from "./ctx";
 import { type CryptoKey, DUMMY_HASH, MIN_PASSWORD, encrypt, hashPassword, importKey, randomToken, verifyPassword } from "./crypto";
 import { DEMO_GUESTS, DEMO_USERS, isEmpty, migrate, seed, seedDemo } from "./db";
+import * as demand from "./demand";
 import * as dni from "./dni";
 import * as expenses from "./expenses";
 import * as keys from "./keys";
 import * as pos from "./pos";
+import * as powerbi from "./powerbi";
 import * as reminders from "./reminders";
 import * as report from "./report";
 import * as rooms from "./rooms";
@@ -69,6 +71,7 @@ const ROUTES: [string, string, Handler, Module?][] = [
   ["POST", "/products/import", catalog.importProducts],
   ["POST", "/warehouse/plan", catalog.savePlan],
   ["POST", "/warehouse/rates", catalog.setRates],
+  ["GET", "/warehouse/rates/online", catalog.onlineRates],
   ["POST", "/purchases", stock.buy],
   ["POST", "/purchases/:id/cancel", stock.cancelPurchase],
   ["POST", "/sales/direct", pos.directSale],
@@ -96,6 +99,13 @@ const ROUTES: [string, string, Handler, Module?][] = [
   // análisis e gastos (solo admin)
   ["GET", "/analytics", analytics.dashboard],
   ["GET", "/analytics/export", analytics.exportData],
+  // domanda prevista: l'avviso è per tutti, il calendario per admin e reception
+  ["GET", "/demand", demand.detail],
+  ["GET", "/demand/alert", demand.alert],
+  // Power BI: la lettura dei dati (/bi/llave.xlsx) non usa la sessione, vedi biFeed
+  ["GET", "/bi", powerbi.status],
+  ["POST", "/bi/key", powerbi.createKey],
+  ["POST", "/bi/off", powerbi.revoke],
   ["GET", "/expenses", expenses.list],
   ["POST", "/expenses", expenses.create],
   ["POST", "/expenses/:id/delete", expenses.remove],
@@ -288,6 +298,16 @@ export class Hotel {
     });
   }
 
+  /** Dati per Power BI: solo lettura, con la chiave al posto della sessione e lo stesso freno ai tentativi del login. */
+  private biFeed(req: Request, info: ReqInfo): Response {
+    const k = `bi:${info.ip}`, t = Date.now();
+    if (this.locked(k, MAX_FAILS_IP, t)) return err(429, "Demasiados intentos. Espera un minuto.");
+    const ok = powerbi.checkKey(this.db, req.headers.get("authorization"));
+    if (ok) return powerbi.feed(this.db, this.features);
+    if (ok === false) this.noteFail(k, t);
+    return powerbi.unauthorized();
+  }
+
   private logout(req: Request): Response {
     const token = tokenFrom(req);
     if (token) this.db.run("DELETE FROM sessions WHERE token=?", token);
@@ -311,6 +331,8 @@ export class Hotel {
 
       if (req.method === "POST" && path === "/login") return await this.login(body, info);
       if (req.method === "POST" && path === "/logout") return this.logout(req);
+
+      if (req.method === "GET" && path === "/bi/llave.xlsx") return this.biFeed(req, info);
 
       let params: number[] = [];
       const route = COMPILED.find((r) => {

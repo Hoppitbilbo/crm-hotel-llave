@@ -197,6 +197,7 @@ export async function render(root) {
       <div class="an-export">
         <button class="dbtn go" id="anXlsx">Excel con gráficos</button>
         <select id="anCsv" aria-label="Datos para CSV"></select><button class="dbtn" id="anCsvBtn">CSV</button>
+        <button class="dbtn" id="anBi">Power BI</button>
         <button class="dbtn" id="anGasto">+ Registrar gasto</button>
       </div>
     </div>
@@ -211,6 +212,7 @@ export async function render(root) {
     }
     if (e.target.id === "anXlsx") return download(`/api/analytics/export?format=xlsx&from=${A.from}&to=${A.to}`, e.target);
     if (e.target.id === "anCsvBtn") return download(`/api/analytics/export?format=csv&dataset=${encodeURIComponent($("#anCsv", root).value)}&from=${A.from}&to=${A.to}`, e.target);
+    if (e.target.id === "anBi") return import("/static/powerbi.js").then((m) => m.open()).catch(fail);
     if (e.target.id === "anGasto") return editExpense(() => load(root));
     const del = e.target.closest("[data-del-exp]");
     if (del) return deleteExpense(+del.dataset.delExp, del.dataset.label, () => load(root));

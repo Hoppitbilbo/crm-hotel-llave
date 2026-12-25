@@ -481,4 +481,47 @@ assert w["price_cents"] == 1000 and w["plan_units"] is None
 assert not {"ref", "ref_cost_e4"} & set(rec.call("GET", "/api/products")["products"][0])
 cuadra()
 ok("importación: todo o nada, dólares por paquete, sin duplicados, solo administrador")
+
+print("Demanda y Power BI")
+d = adm.call("GET", "/api/demand")
+assert len(d["year"]) == 365 and len(d["week"]) == 7 and all(len(x["hours"]) == 24 for x in d["week"])
+assert d["accuracy"]["days"] > 0 and 20 < sum(x["level"] in ("alta", "critica") for x in d["year"]) < 200, "un aviso casi diario no sirve"
+rec.call("GET", "/api/demand")
+lim = Client("doris", "doris1234")
+lim.call("GET", "/api/demand", expect=403)
+assert "alert" in lim.call("GET", "/api/demand/alert")
+print("   precisión demo:", d["accuracy"], "días altos/año:", sum(x["level"] in ("alta", "critica") for x in d["year"]))
+import base64, io, zipfile
+def bi(key=None, user="llave"):
+    h = {"authorization": "Basic " + base64.b64encode(f"{user}:{key}".encode()).decode()} if key is not None else {}
+    try:
+        with urllib.request.urlopen(urllib.request.Request(BASE + "/api/bi/llave.xlsx", headers=h)) as r:
+            return r.status, r.headers, r.read()
+    except urllib.error.HTTPError as e:
+        return e.code, e.headers, e.read()
+st, h, _ = bi()
+assert st == 401 and h["www-authenticate"].startswith("Basic")
+assert bi("")[0] == 401
+for m, p in [("GET", "/api/bi"), ("POST", "/api/bi/key"), ("POST", "/api/bi/off")]:
+    rec.call(m, p, {} if m == "POST" else None, 403)
+k1 = adm.call("POST", "/api/bi/key", {})["key"]
+st, h, body = bi(k1)
+assert st == 200 and body[:2] == b"PK"
+z = zipfile.ZipFile(io.BytesIO(body))
+book, todo = z.read("xl/workbook.xml").decode(), "".join(z.read(n).decode() for n in z.namelist())
+assert "Demanda prevista" in book and "Ventas" in book and "FilterDatabase" not in book and "Alertas" not in book
+for x in ["N° doc.", "Cliente", "Detalle", "20131312955", "Sueldo de"]:
+    assert x not in todo, x
+if DB:
+    for (n,) in __import__("sqlite3").connect(DB).execute("SELECT DISTINCT customer_name FROM receipts WHERE customer_doc IS NOT NULL AND customer_name IS NOT NULL"):
+        assert n not in todo, n
+assert adm.call("GET", "/api/bi")["last_used"]
+k2 = adm.call("POST", "/api/bi/key", {})["key"]
+assert bi(k1)[0] == 401 and bi(k2)[0] == 200
+adm.call("POST", "/api/bi/off", {})
+assert bi(k2)[0] == 401 and not adm.call("GET", "/api/bi")["active"]
+for _ in range(10):
+    bi("mala")
+assert bi("mala")[0] == 429
+ok("demanda por hora y año; Power BI solo con clave, revocable, sin datos de huéspedes")
 print("TODO OK")

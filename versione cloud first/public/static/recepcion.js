@@ -89,7 +89,8 @@ async function init() {
   const tabs = [["tablero", "Tablero"], ["caja", "Caja"]];
   // sin SUNAT la pestaña queda solo si hay comprobantes antiguos que consultar
   if (S.me.features.sunat || S.me.has_receipts) tabs.push(["comprobantes", "Comprobantes"]);
-  tabs.push(["streaming", "Streaming"]);
+  import("/static/demanda.js").then((m) => m.watch($("#demand"), () => (location.hash = "demanda"))).catch(console.warn);
+  tabs.push(["demanda", "Demanda"], ["streaming", "Streaming"]);
   if (S.me.role === "admin") tabs.push(["almacen", "Almacén"], ["hoy", "Hoy"], ["analisis", "Análisis"], ["personal", "Personal"], ["usuarios", "Usuarios"], ["registro", "Registro"]);
   else tabs.push(["personal", "Llaves y quejas"]);
   $("#tabs").innerHTML = tabs.map(([k, l]) => `<button data-tab="${k}">${l}</button>`).join("");
@@ -118,7 +119,7 @@ function setTab(hash) {
   document.querySelectorAll("[data-tab]").forEach((b) => b.classList.toggle("on", b.dataset.tab === t));
   document.querySelectorAll("main > section").forEach((s) => (s.hidden = s.id !== "v-" + t));
   closeDrawer();
-  ({ tablero: renderBoard, caja: renderCaja, comprobantes: renderReceipts, streaming: renderStreaming, hoy: renderToday, analisis: renderAnalysis, almacen: renderWarehouse, personal: renderStaff, usuarios: renderUsers, registro: renderAudit })[t](section);
+  ({ tablero: renderBoard, caja: renderCaja, comprobantes: renderReceipts, streaming: renderStreaming, hoy: renderToday, analisis: renderAnalysis, almacen: renderWarehouse, demanda: renderDemand, personal: renderStaff, usuarios: renderUsers, registro: renderAudit })[t](section);
 }
 
 async function refresh() {
@@ -684,6 +685,11 @@ function renderStaff(section) {
 // ---------- almacén (módulo aparte, solo administración) ----------
 function renderWarehouse() {
   import("/static/almacen.js").then((m) => m.render($("#v-almacen"))).catch(fail);
+}
+
+// ---------- demanda prevista ----------
+function renderDemand() {
+  import("/static/demanda.js").then((m) => m.render($("#v-demanda"))).catch(fail);
 }
 
 // ---------- usuarios ----------

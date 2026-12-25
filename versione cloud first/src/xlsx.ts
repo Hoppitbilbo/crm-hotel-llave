@@ -76,7 +76,7 @@ const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 </styleSheet>`;
 const STYLE_OF: Record<ColType, number> = { text: 0, money: 2, int: 3, num: 4 };
 
-function sheetXml(t: Table, hasDrawing: boolean): string {
+function sheetXml(t: Table, hasDrawing: boolean, plain: boolean): string {
   const cols = t.columns.map((c, i) => {
     const w = c.width ?? Math.min(40, Math.max(10, c.label.length + 2, ...t.rows.slice(0, 200).map((r) => String(r[c.key] ?? "").length + 2)));
     return `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`;
@@ -96,10 +96,11 @@ function sheetXml(t: Table, hasDrawing: boolean): string {
   const last = `${colName(t.columns.length - 1)}${t.rows.length + 1}`;
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+<dimension ref="A1:${last}"/>
 <sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>
 <cols>${cols}</cols>
 <sheetData>${head}${body}</sheetData>
-${t.rows.length ? `<autoFilter ref="A1:${last}"/>` : ""}
+${t.rows.length && !plain ? `<autoFilter ref="A1:${last}"/>` : ""}
 ${hasDrawing ? `<drawing r:id="rId1"/>` : ""}
 </worksheet>`;
 }
@@ -155,16 +156,17 @@ const rels = (items: [string, string, string][]) => `<?xml version="1.0" encodin
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${items.map(([id, type, target]) =>
   `<Relationship Id="${id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/${type}" Target="${target}"/>`).join("")}</Relationships>`;
 
-export function toXlsx(tables: Table[]): Buffer {
+/** plain: solo dati, per programmi che leggono il file (Power BI mostrerebbe i filtri come tabelle in più). */
+export function toXlsx(tables: Table[], { plain = false } = {}): Buffer {
   const files: [string, string][] = [];
   const overrides: string[] = [];
   let chartN = 0, drawingN = 0;
   const names = tables.map((t) => sheetName(t.name));
 
   tables.forEach((t, i) => {
-    const charts = t.rows.length ? t.charts ?? [] : [];
+    const charts = t.rows.length && !plain ? t.charts ?? [] : [];
     const sheet = `xl/worksheets/sheet${i + 1}.xml`;
-    files.push([sheet, sheetXml(t, charts.length > 0)]);
+    files.push([sheet, sheetXml(t, charts.length > 0, plain)]);
     overrides.push(`<Override PartName="/${sheet}" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`);
     if (!charts.length) return;
     drawingN++;
@@ -181,7 +183,7 @@ export function toXlsx(tables: Table[]): Buffer {
   });
 
   // i filtri delle intestazioni: Excel li vuole anche come nomi definiti
-  const filters = tables.map((t, i) => t.rows.length
+  const filters = tables.map((t, i) => t.rows.length && !plain
     ? `<definedName name="_xlnm._FilterDatabase" localSheetId="${i}" hidden="1">${xmlEsc(sheetRef(names[i]))}!$A$1:$${colName(t.columns.length - 1)}$${t.rows.length + 1}</definedName>` : "").join("");
   files.unshift(
     ["[Content_Types].xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>

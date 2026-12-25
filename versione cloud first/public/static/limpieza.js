@@ -1,4 +1,5 @@
 import { api, esc, toast, fail, modal, minsAgo, countdown, keyLogo, hotelMenu } from "/static/common.js";
+import { watch } from "/static/demanda.js";
 
 const app = document.getElementById("app");
 const S = { me: null, view: "home", cid: null, data: null, ans: {}, incidents: [], used: {}, poll: null, clock: null };
@@ -14,6 +15,7 @@ async function init() {
   S.me = await api("GET", "/me");
   document.getElementById("logo").innerHTML = keyLogo;
   hotelMenu(document.getElementById("hotelMenu"), S.me);
+  watch(document.getElementById("demand"));
   home();
 }
 

@@ -10,7 +10,24 @@ export const e4 = (n) => (n == null ? "" : String(n / E4));
 export const costText = (r) => `${SYMBOL[r.currency]} ${(r.cost_e4 / E4).toFixed(r.cost_e4 % 100 ? 4 : 2)}${r.units > 1 ? ` / ${r.units}` : ""}`;
 export const marginOf = (price, cost) => (cost == null || !price ? "–" : `${Math.round(((price - cost) / price) * 100)} %`);
 const low = (price, cost) => cost != null && price != null && price <= cost;
-export const rateFields = (r) => `${field("1 US$ en soles", input("usd", e4(r.usd_e4), `class="inp" inputmode="decimal" placeholder="Ej. 3.75"`))}${field("1 € en soles", input("eur", e4(r.eur_e4), `class="inp" inputmode="decimal" placeholder="Ej. 4.10"`))}`;
+export const rateFields = (r) => `${field("1 US$ en soles", input("usd", e4(r.usd_e4), `class="inp" inputmode="decimal" placeholder="Ej. 3.75"`))}${field("1 € en soles", input("eur", e4(r.eur_e4), `class="inp" inputmode="decimal" placeholder="Ej. 4.10"`))}<div class="al-online"><button type="button" class="dbtn" data-online>Traer de internet</button><small class="dark-muted" data-online-note></small></div>`;
+// rellena los dos campos del mismo formulario; guardar sigue siendo decisión de quien lo usa
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-online]");
+  if (!b) return;
+  const box = b.closest(".al-online").parentElement;
+  b.disabled = true;
+  try {
+    const r = await api("GET", "/warehouse/rates/online");
+    for (const [n, v] of [["usd", r.usd_e4], ["eur", r.eur_e4]]) {
+      const i = $(`[name=${n}]`, box);
+      i.value = (v / E4).toFixed(3);
+      i.dispatchEvent(new Event("input", { bubbles: true })); i.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    $("[data-online-note]", box).innerHTML = `Mercado, ${r.date}; no es el oficial SUNAT. <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener">Rates By Exchange Rate API</a>`;
+  } catch (err) { fail(err); }
+  b.disabled = false;
+});
 
 // ---------- importar ----------
 export function importView(root, { products, rates, categories, back }) {

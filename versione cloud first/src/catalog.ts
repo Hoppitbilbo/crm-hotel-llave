@@ -5,7 +5,7 @@
 import { type Ctx, requireRole } from "./ctx";
 import { E4, unitCostCents } from "./logic";
 import { moveStock } from "./stock";
-import { type Db, arr, audit, bad, clean, conflict, int, notFound, obj, optInt, setSetting, settingInt, soles, str, todayPe } from "./util";
+import { type Db, HttpError, arr, audit, bad, clean, conflict, datePe, int, notFound, obj, optInt, setSetting, settingInt, soles, str, todayPe } from "./util";
 import { type Table, toXlsx } from "./xlsx";
 
 const CURRENCIES = ["PEN", "USD", "EUR"];
@@ -32,6 +32,26 @@ function saveRates(db: Db, userId: number, v: unknown) {
 export function setRates(c: Ctx) {
   requireRole(c.user, "admin");
   return c.tx(() => { saveRates(c.db, c.user.id, c.body); return rates(c.db); });
+}
+
+/** Cambio di mercato del giorno, solo su richiesta e senza salvarlo: lo conferma l'amministratore. Non è quello ufficiale SUNAT.
+ *  La fonte (gratuita, si aggiorna una volta al giorno, chiede di essere citata) riceve solo la richiesta, nessun dato dell'hotel. */
+let online: { at: number; data: { usd_e4: number; eur_e4: number; date: string } } | null = null;
+export async function onlineRates(c: Ctx) {
+  requireRole(c.user, "admin");
+  if (online && Date.now() - online.at < 3600_000) return online.data;
+  const fail = () => new HttpError(502, "No se pudo consultar el tipo de cambio: escríbelo a mano");
+  let d: { result?: string; time_last_update_unix?: number; rates?: Record<string, number> };
+  try {
+    const r = await fetch("https://open.er-api.com/v6/latest/USD", { signal: AbortSignal.timeout(8000) });
+    if (!r.ok) throw fail();
+    d = await r.json() as typeof d;
+  } catch { throw fail(); }
+  const pen = Number(d.rates?.PEN), eur = Number(d.rates?.EUR), at = Number(d.time_last_update_unix) * 1000;
+  // un valore assurdo non deve finire nei costi
+  if (d.result !== "success" || !(pen > 1 && pen < 10) || !(eur > 0.4 && eur < 2) || !(at > 0)) throw fail();
+  online = { at: Date.now(), data: { usd_e4: Math.round(pen * E4), eur_e4: Math.round((pen / eur) * E4), date: datePe(at) } };
+  return online.data;
 }
 
 export function parseRef(v: unknown): Ref | null {

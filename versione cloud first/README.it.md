@@ -95,7 +95,7 @@ Scheda **Almacén**, solo per l'amministrazione: bibite, cibo, snack, preservati
 
 - **Prodotti:** prezzo, costo medio, margine, scorta, minimo e quanto ordinare. Un servizio extra non ha scorta.
 - **Importa da Excel** (.xlsx o .csv): costo unitario o di confezione, in soles, dollari o euro, e prezzo di vendita. Riconosce le colonne, mostra tutto prima di salvare e può calcolare i prezzi dal margine. Il file si legge nel browser; "Descargar mis productos" dà il formato pronto da modificare.
-- **Tipo di cambio:** lo scrive l'amministrazione; non si consulta in internet.
+- **Tipo di cambio:** si scrive a mano o con "Traer de internet" (mercato, una volta al giorno, [Exchange Rate API](https://www.exchangerate-api.com)); non è quello ufficiale SUNAT e si salva solo confermando.
 - **Costo di listino e costo pagato** sono distinti: il primo (Excel o scheda) dà margine e proiezioni; la media degli acquisti valuta la scorta.
 - **Proiezioni:** vendite, acquisti, IGV e guadagno fino a 24 mesi, provando prezzi, quantità, dollaro e aumento dei costi.
 - **Acquisti:** più prodotti insieme, con fornitore e scadenza. Ogni acquisto crea il suo gasto "insumos"; si annulla solo da Almacén.
@@ -104,6 +104,20 @@ Scheda **Almacén**, solo per l'amministrazione: bibite, cibo, snack, preservati
 - **Un solo registro.** Vendite, addebiti alle stanze e uso delle pulizie passano da `moveStock()` in `src/stock.ts`: la somma dei movimenti è sempre la scorta.
 - **Avvisi** nel Tablero: scorta bassa e prodotti che scadono entro 30 giorni (si suppone che esca prima il più vecchio).
 - Annullare un comprobante non rimette i prodotti in magazzino: se tornano, correggi contando l'inventario.
+
+## Domanda prevista
+
+- **Avviso:** un triangolo giallo lampeggia in reception e sul telefono delle pulizie quando si prevede alta domanda nelle prossime 12 ore. "Entendido" ferma il lampeggio. Si vede con Llave aperta; non è una notifica del telefono.
+- **Scheda Demanda:** prossimi 7 giorni per ora e 12 mesi per giorno, con il motivo di ogni livello.
+- **Come decide** (`src/forecast.ts`, senza machine learning): stesso giorno e ora delle ultime 8 settimane → feriado, vigilia o giorno di paga → stesse date dell'anno scorso → 85% critica; 70%, o tra il 10% di ore più piene di questo hotel, alta. Servono circa 3 settimane di turni.
+- La scheda mostra quanti avvisi sarebbero stati giusti nelle ultime 4 settimane.
+
+## Power BI
+
+In **Análisis → Power BI** l'amministrazione crea una chiave e scarica `llave.pbids`. Power BI Desktop chiede utente (`llave`) e password (la chiave), con autenticazione Basic, e mostra le tabelle degli ultimi 12 mesi.
+
+- Solo lettura. Niente dati degli ospiti né note. La chiave si cambia o si disattiva quando vuoi.
+- Nella rete dell'hotel basta Power BI Desktop. Per l'aggiornamento automatico nel cloud serve https pubblico o un gateway dati di Microsoft.
 
 ## Struttura
 

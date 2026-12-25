@@ -101,7 +101,7 @@ Pestaña **Almacén**, solo para la administración: bebidas, comida, snacks, pr
 
 - **Productos:** precio, costo promedio, margen, stock, mínimo y cuánto pedir. Un servicio extra no lleva stock.
 - **Importar de Excel** (.xlsx o .csv): costo unitario o de paquete, en soles, dólares o euros, y precio de venta. Reconoce las columnas, muestra todo antes de guardar y puede calcular precios por margen. El archivo se lee en el navegador; «Descargar mis productos» da el formato listo para editar.
-- **Tipo de cambio:** lo escribe la administración; no se consulta en internet.
+- **Tipo de cambio:** se escribe a mano o con «Traer de internet» (mercado, una vez al día, [Exchange Rate API](https://www.exchangerate-api.com)); no es el oficial SUNAT y solo se guarda al confirmar.
 - **Costo de lista y costo pagado** son distintos: el de lista (Excel o ficha) da margen y proyecciones; el promedio de las compras valora el stock.
 - **Proyecciones:** ventas, compras, IGV y ganancia hasta 24 meses, probando precios, cantidades, dólar y alza de costos.
 - **Compras:** varios productos a la vez, con proveedor y vencimiento. Cada compra crea su gasto «insumos»; se anula solo desde Almacén.
@@ -110,6 +110,20 @@ Pestaña **Almacén**, solo para la administración: bebidas, comida, snacks, pr
 - **Un solo registro.** Ventas, cargos a habitación y uso de limpieza pasan por `moveStock()` en `src/stock.ts`: la suma de los movimientos es siempre el stock.
 - **Avisos** en el Tablero: stock bajo y productos que vencen en 30 días (se supone que sale primero lo más antiguo).
 - Anular un comprobante no devuelve productos al stock: si vuelven, corrígelo contando el inventario.
+
+## Demanda prevista
+
+- **Aviso:** un triángulo amarillo parpadea en recepción y en el teléfono de limpieza cuando se espera alta demanda en las próximas 12 horas. «Entendido» detiene el parpadeo. Se ve con Llave abierta; no es una notificación del teléfono.
+- **Pestaña Demanda:** próximos 7 días por hora y 12 meses por día, con el motivo de cada nivel.
+- **Cómo decide** (`src/forecast.ts`, sin machine learning): mismo día y hora de las últimas 8 semanas → feriado, víspera o día de pago → mismas fechas del año pasado → 85 % crítica; 70 %, o entre el 10 % de horas más llenas de este hotel, alta. Necesita unas 3 semanas de turnos.
+- La pestaña muestra cuántos avisos habrían acertado en las últimas 4 semanas.
+
+## Power BI
+
+En **Análisis → Power BI** la administración crea una clave y descarga `llave.pbids`. Power BI Desktop pide usuario (`llave`) y contraseña (la clave), con autenticación básica, y muestra las tablas de los últimos 12 meses.
+
+- Solo lectura. Sin datos de huéspedes ni notas. La clave se cambia o desactiva cuando quieras.
+- Dentro de la red del hotel basta Power BI Desktop. Para actualizar solo en la nube hace falta https público o una puerta de enlace de datos de Microsoft.
 
 ## Estructura
 

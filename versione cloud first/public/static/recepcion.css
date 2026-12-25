@@ -235,6 +235,30 @@ h4.sub, .lbl, .d-sec > label, .rail-heading, .cat { display: block; font-size: 1
 .al-num { width: 100px; text-align: right; }
 .panel .al-check input { width: 24px; height: 24px; }
 
+.al-online { display: grid; gap: 4px; align-content: end; }
+.al-online small { max-width: 240px; }
+.bi-steps { padding-left: 20px; display: grid; gap: 10px; }
+
+/* ---------- demanda ---------- */
+.dm { display: grid; place-items: center; border: 1px solid transparent; border-radius: 4px; background: #eef1ee; color: #3a3f3a; font-style: normal; font-size: 12px; font-weight: 700; padding: 0; }
+.dm.alta { background: #fbd34d; color: #2b2300; }
+.dm.critica { background: #c2362f; color: #fff; }
+.dm.sin_datos { background: #fff; border-color: var(--rule-alert); color: var(--muted-note); }
+.dm.sp { outline: 2px solid var(--blue-ink); outline-offset: -2px; }
+button.dm { cursor: pointer; }
+.dm-legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 13px; }
+.dm-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.dm-legend i { width: 22px; height: 22px; }
+.dm-week { border-collapse: separate; border-spacing: 2px; width: 100%; font-size: 12px; }
+.dm-week thead th { font-weight: 600; color: var(--muted-note); }
+.dm-week tbody th { text-align: left; white-space: nowrap; padding-right: 8px; position: sticky; left: 0; background: #fff; }
+.dm-week small { display: block; font-weight: 400; max-width: 110px; white-space: normal; }
+.dm-week .dm { width: 100%; min-width: 30px; height: 34px; }
+.dm-why { min-height: 44px; font-size: 14px; }
+.dm-year { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 12px; }
+.dm-month { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; margin-top: 8px; text-align: center; font-size: 12px; }
+.dm-month .dm { height: 34px; }
+
 /* ---------- pie ---------- */
 .foot { background: var(--blue-band-foot); padding: 10px max(19px, env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(19px, env(safe-area-inset-left));
         display: flex; align-items: center; justify-content: space-between; font-size: 11px; letter-spacing: .4px; color: var(--blue-ink); }
