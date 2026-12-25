@@ -280,4 +280,205 @@ ok(f"Excel: {len(body)} bytes, {wb.count('<sheet ')} hojas, 5 gráficos, XML vá
 adm.call("POST", f"/api/expenses/{g['id']}/delete")
 assert any(a["action"] == "gasto_borrado" for a in adm.call("GET", "/api/audit")["audit"])
 ok("gasto borrado y anotado en el registro")
+
+print("Personal, pagos, llaves y recordatorios")
+mes = hoy.isoformat()[:7]
+for path in ["/api/staff", "/api/payroll", "/api/keys", "/api/reminders"]:
+    if path != "/api/keys":
+        rec.call("GET", path, expect=403)
+    cl.call("GET", path, expect=403)
+assert not any(a["kind"] == "personal" for a in rec.call("GET", "/api/board")["alerts"])
+assert any(a["kind"] == "personal" for a in adm.call("GET", "/api/board")["alerts"])
+ok("solo el administrador ve el personal y sus avisos")
+uid = adm.call("POST", "/api/users", {"name": "Marta Prueba", "username": "marta", "role": "limpieza", "password": "marta-2026"})["id"]
+ma = Client("marta", "marta-2026")
+ficha = {"name": "Marta Prueba", "position": "Limpieza", "user_id": uid, "contract": "planilla", "hired_on": f"{mes}-01",
+         "salary_cents": 100000, "pension_bp": 1000, "pay_from": mes, "private": {"doc_type": "DNI", "doc": "45671234", "bank": "BCP 123"}}
+adm.call("POST", "/api/staff", {**ficha, "private": {"doc_type": "DNI", "doc": "12"}}, 400)
+eid = adm.call("POST", "/api/staff", ficha)["id"]
+adm.call("POST", "/api/staff", ficha, 409)
+assert adm.call("GET", f"/api/staff/{eid}/private")["doc"] == "45671234"
+assert "45671234" not in json.dumps(adm.call("GET", "/api/staff")) + json.dumps(adm.call("GET", "/api/audit"))
+if DB:
+    assert "45671234" not in db_val("SELECT private_enc FROM employees WHERE id=?", eid)
+ok("ficha creada; documento cifrado y fuera de listas y registro")
+fila = lambda: next(r for r in adm.call("GET", f"/api/payroll?month={mes}")["rows"] if r["id"] == eid)
+assert fila()["due_cents"] == 90000, fila()
+pago = lambda kind, cents, expect=200, **k: adm.call("POST", "/api/payroll", {"employee_id": eid, "month": mes, "kind": kind, "amount_cents": cents, **k}, expect)
+g0 = adm.call("GET", f"/api/analytics?{q}")["totals"]["expenses_cents"]
+pago("pago", 90001, 409, method="yape")
+pago("pago", 1000, 400)
+ade = pago("adelanto", 20000, method="yape")["id"]
+pago("bono", 10000)
+assert fila()["pending_cents"] == 100000 + 10000 - 11000 - 20000, fila()
+assert adm.call("GET", f"/api/analytics?{q}")["totals"]["expenses_cents"] == g0 + 20000
+gasto = next(x for x in adm.call("GET", "/api/expenses")["expenses"] if "Marta" in x["description"])
+adm.call("POST", f"/api/expenses/{gasto['id']}/delete", expect=409)
+adm.call("POST", f"/api/payroll/{ade}/delete")
+assert adm.call("GET", f"/api/analytics?{q}")["totals"]["expenses_cents"] == g0
+ok("pagos: sin pago doble, el gasto se crea y se borra junto con el pago")
+sig = (hoy.replace(day=1) + datetime.timedelta(days=32)).isoformat()[:7]
+adm.call("POST", "/api/staff", {**ficha, "id": eid, "salary_cents": 200000, "pay_from": sig})
+assert fila()["salary_cents"] == 100000
+sueldos = lambda: [a["text"] for a in adm.call("GET", "/api/board")["alerts"] if a["text"].startswith("Sueldos de ")]
+rec.call("POST", "/api/payroll/payday", {"day": 30, "notice_days": 3}, 403)
+adm.call("POST", "/api/payroll/payday", {"day": 32, "notice_days": 3}, 400)
+adm.call("POST", "/api/payroll/payday", {"day": hoy.day, "notice_days": 0})
+assert len(sueldos()) == 1 and "se pagan hoy" in sueldos()[0], sueldos()
+if (hoy + datetime.timedelta(days=1)).month == hoy.month:
+    adm.call("POST", "/api/payroll/payday", {"day": hoy.day + 1, "notice_days": 0})
+    assert sueldos() == []
+    adm.call("POST", "/api/payroll/payday", {"day": hoy.day + 1, "notice_days": 1})
+    assert "en 1 d" in sueldos()[0]
+adm.call("POST", "/api/payroll/payday", {"day": hoy.day, "notice_days": 0})
+for r in adm.call("GET", f"/api/payroll?month={mes}")["rows"]:
+    if r["pending_cents"] > 0:
+        adm.call("POST", "/api/payroll", {"employee_id": r["id"], "month": mes, "kind": "pago", "amount_cents": r["pending_cents"], "method": "yape"})
+assert sueldos() == []
+ok("aviso de sueldos: sale según el día de pago y desaparece al pagar a todos")
+ok("el aumento vale desde su mes y no cambia los anteriores")
+kid = adm.call("POST", "/api/keys", {"code": "z-9", "label": "Lavandería"})["id"]
+adm.call("POST", "/api/keys", {"code": "Z-9", "label": "Otra"}, 409)
+rec.call("POST", "/api/keys", {"code": "R-1", "label": "No"}, 403)
+rec.call("GET", f"/api/keys/{kid}/history", expect=403)
+assert "salary" not in json.dumps(rec.call("GET", "/api/keys"))
+rec.call("POST", f"/api/keys/{kid}/give", {"employee_id": eid})
+rec.call("POST", f"/api/keys/{kid}/return", {"lost": False})
+ok("recepción entrega y recibe llaves; no las crea ni ve sueldos")
+adm.call("POST", f"/api/keys/{kid}/give", {"employee_id": eid})
+adm.call("POST", f"/api/keys/{kid}/give", {"employee_id": eid}, 409)
+res = adm.call("POST", f"/api/staff/{eid}/end", {"ended_on": hoy.isoformat()})
+assert res["access_revoked"] and res["keys"] == ["Z-9"]
+ma.call("GET", "/api/me", expect=401)
+Client("marta", "marta-2026", expect=400)
+assert any("Z-9" in a["text"] for a in adm.call("GET", "/api/board")["alerts"])
+adm.call("POST", f"/api/keys/{kid}/return", {"lost": True})
+assert adm.call("GET", f"/api/keys/{kid}/history")["loans"][0]["outcome"] == "perdida"
+adm.call("POST", f"/api/keys/{kid}/give", {"employee_id": eid}, 409)
+ok("cese: sesión cerrada, sin acceso y aviso de la llave no devuelta")
+yo = next(e for e in adm.call("GET", "/api/staff")["employees"] if e["user_id"] == me_adm["id"])
+adm.call("POST", f"/api/staff/{yo['id']}/end", {"ended_on": hoy.isoformat()}, 403)
+assert next(e for e in adm.call("GET", "/api/staff")["employees"] if e["id"] == yo["id"])["ended_on"] is None
+ok("el admin no puede cesarse a sí mismo")
+rid = adm.call("POST", "/api/reminders", {"title": "IGV", "category": "sunat", "due_on": "2027-01-31", "repeat": "mensual", "notice_days": 5})["id"]
+assert adm.call("POST", f"/api/reminders/{rid}/done", {"due_on": "2027-01-31"})["next_due"] == "2027-02-28"
+adm.call("POST", f"/api/reminders/{rid}/done", {"due_on": "2027-01-31"}, 409)
+assert adm.call("POST", f"/api/reminders/{rid}/done", {"due_on": "2027-02-28"})["next_due"] == "2027-03-31"
+ok("recordatorio mensual: avanza una sola vez y respeta fin de mes")
+
+print("Quejas y premios de limpieza")
+cl.call("GET", "/api/complaints", expect=403)
+cl.call("POST", "/api/complaints", {"severity": "leve", "note": "abc", "employee_id": 1}, 403)
+rec.call("GET", "/api/awards", expect=403)
+rec.call("POST", "/api/awards", {}, 403)
+adm.call("POST", "/api/awards/rules", {"bonus_cents": 10000, "best_cents": 5000, "min_cleanings": 1})
+juana = lambda: next(r for r in adm.call("GET", f"/api/awards?month={mes}")["rows"] if r["name"] == "Juana")
+quejas = lambda who: who.call("GET", "/api/complaints")["complaints"]
+for x in quejas(adm):
+    adm.call("POST", f"/api/complaints/{x['id']}/review", {"status": "descartada"})
+antes = juana()
+assert antes["reports"] >= 1 and antes["incomplete"] >= 1 and antes["pending"] == 0, antes
+rec.call("POST", "/api/complaints", {"severity": "grave", "note": "Sin persona ni habitación"}, 400)
+res = rec.call("POST", "/api/complaints", {"room_id": r203["id"], "severity": "grave", "note": "Jacuzzi sucio"})
+assert res["person"] == "Juana", res
+assert juana()["score"] == antes["score"] and juana()["pending"] == 1
+rec.call("POST", f"/api/complaints/{res['id']}/review", {"status": "descartada"}, 403)
+dar = lambda who, award, cents, expect=200: adm.call("POST", "/api/awards", {"employee_id": who["id"], "month": mes, "award": award, "amount_cents": cents}, expect)
+dar(antes, "bono", antes["bonus_cents"], 409)
+ok("queja asignada a quien limpió; pendiente no quita puntos y frena el bono")
+adm.call("POST", f"/api/complaints/{res['id']}/review", {"status": "confirmada"})
+con = juana()
+assert con["grave"] == 1 and con["score"] < antes["score"] and con["bonus_cents"] <= 5000, con
+adm.call("POST", f"/api/complaints/{res['id']}/review", {"status": "descartada"})
+assert juana()["score"] == antes["score"]
+ok(f"confirmada baja de {antes['score']} a {con['score']} puntos; descartada los devuelve")
+deuda = lambda i: next(r for r in adm.call("GET", f"/api/payroll?month={mes}")["rows"] if r["id"] == i)["extras_cents"]
+assert antes["bonus_cents"] > 0, antes
+e0 = deuda(antes["id"])
+dar(antes, "bono", antes["bonus_cents"] + 1, 409)
+dar(antes, "bono", antes["bonus_cents"])
+dar(antes, "bono", antes["bonus_cents"], 409)
+assert deuda(antes["id"]) == e0 + antes["bonus_cents"]
+filas = adm.call("GET", f"/api/awards?month={mes}")["rows"]
+assert sum(r["best"] for r in filas) <= 1
+for r in filas:
+    if r["best"]:
+        dar(r, "premio", r["best_cents"])
+        dar(r, "premio", r["best_cents"], 409)
+    else:
+        dar(r, "premio", 5000, 409)
+ok("bono y premio: una sola vez, monto del servidor, sumados en Pagos")
+
+print("Almacén")
+for m, path in [("GET", "/api/warehouse"), ("GET", f"/api/products/{beer['id']}/moves"), ("POST", "/api/purchases"), ("POST", "/api/warehouse/count")]:
+    rec.call(m, path, {} if m == "POST" else None, 403)
+assert "cost_cents" not in json.dumps(rec.call("GET", "/api/products"))
+ok("solo el administrador ve costos y mueve el almacén")
+def cuadra():
+    if DB:
+        assert db_val("SELECT COUNT(*) FROM products p WHERE stock IS NOT NULL AND stock<>(SELECT COALESCE(SUM(delta),0) FROM stock_moves m WHERE m.product_id=p.id)") == 0
+cuadra()
+if not adm.call("GET", "/api/cash")["open"]:
+    adm.call("POST", "/api/cash/open", {"opening_cents": 10000})
+nuevo = {"name": "Sándwich de pollo", "category": "comida", "price_cents": 1200, "min_stock": 4, "igv": "gravado", "tracked": True, "stock": 10}
+sid = adm.call("POST", "/api/products", nuevo)["id"]
+prod = lambda: next(p for p in adm.call("GET", "/api/warehouse")["products"] if p["id"] == sid)
+assert prod()["stock"] == 10 and prod()["cost_cents"] is None
+gastos = lambda: adm.call("GET", f"/api/analytics?{q}")["totals"]["expenses_cents"]
+g0 = gastos()
+vence = (hoy + datetime.timedelta(days=5)).isoformat()
+compra = lambda items, expect=200: adm.call("POST", "/api/purchases", {"supplier": "Panadería", "items": items}, expect)
+compra([], 400)
+compra([{"product_id": sid, "qty": 5, "cost_cents": 100, "expires_on": "2020-01-01"}], 400)
+compra([{"product_id": sid, "qty": 5, "cost_cents": 100}, {"product_id": dec["id"], "qty": 1, "cost_cents": 100}], 400)
+assert prod()["stock"] == 10 and gastos() == g0
+c1 = compra([{"product_id": sid, "qty": 10, "cost_cents": 5000, "expires_on": vence}])["id"]
+c2 = compra([{"product_id": sid, "qty": 20, "cost_cents": 16000}])["id"]
+assert prod()["stock"] == 40 and prod()["cost_cents"] == 650 and gastos() == g0 + 21000, prod()
+assert any("Sándwich" in a["text"] for a in adm.call("GET", "/api/board")["alerts"] if a["kind"] == "vencimiento")
+gasto = next(x for x in adm.call("GET", "/api/expenses")["expenses"] if "Panadería" in x["description"])
+adm.call("POST", f"/api/expenses/{gasto['id']}/delete", expect=409)
+adm.call("POST", f"/api/purchases/{c2}/cancel")
+adm.call("POST", f"/api/purchases/{c2}/cancel", expect=409)
+assert prod()["stock"] == 20 and prod()["cost_cents"] == 500 and gastos() == g0 + 5000, prod()
+ok("compras: todo o nada, costo promedio, gasto enlazado, vencimiento y anulación")
+rec.call("POST", "/api/sales/direct", {"items": [{"product_id": sid, "qty": 3}], "method": "yape"})
+adm.call("POST", "/api/warehouse/count", {"items": [{"product_id": sid, "seen": 20, "counted": 18}]})
+assert prod()["stock"] == 15, "la venta hecha mientras se contaba no se pierde"
+adm.call("POST", f"/api/products/{sid}/stock", {"delta": -16, "reason": "Vencido"}, 409)
+adm.call("POST", f"/api/products/{sid}/stock", {"delta": -6, "reason": "Vencido"})
+adm.call("POST", f"/api/purchases/{c1}/cancel", expect=409)
+mv = adm.call("GET", f"/api/products/{sid}/moves")["moves"]
+assert [m["kind"] for m in mv] == ["merma", "conteo", "venta", "compra_anulada", "compra", "compra", "inicial"] and mv[0]["balance"] == 9, mv
+adm.call("POST", "/api/products", {**nuevo, "id": sid, "tracked": False}, 409)
+adm.call("POST", "/api/products", {**nuevo, "id": sid, "price_cents": 1300, "stock": None})
+assert prod()["stock"] == 9 and prod()["price_cents"] == 1300
+cuadra()
+ok("venta, inventario, salidas e historial: la suma de movimientos es el stock")
+
+print("Importar costos y precios")
+imp = lambda items, rates=None, expect=200, who=adm: who.call("POST", "/api/products/import", {"rates": rates or {}, "items": items}, expect)
+usd = {"cost_e4": 125000, "units": 24, "currency": "USD"}
+whisky = {"id": None, "name": "Whisky mini", "category": "bebida", "ref": usd, "price_cents": 900, "stock": 24, "min_stock": 6, "plan_units": 40}
+imp([whisky], expect=403, who=rec)
+rec.call("POST", "/api/warehouse/plan", {}, 403)
+rec.call("POST", "/api/warehouse/rates", {}, 403)
+if not adm.call("GET", "/api/warehouse")["rates"]["usd_e4"]:
+    imp([whisky], expect=400)
+imp([whisky], {"usd_e4": 375}, 400)
+imp([whisky, {**whisky, "name": "Otro", "price_cents": None}], {"usd_e4": 37500}, 400)
+assert not any(p["name"] == "Whisky mini" for p in adm.call("GET", "/api/products")["products"]), "todo o nada"
+r = imp([whisky, {"id": sid, "name": "x", "price_cents": 1400}], {"usd_e4": 37500})
+assert r == {"created": 1, "updated": 1}
+imp([{**whisky, "name": "WHISKY  mini"}], expect=409)
+wh = adm.call("GET", "/api/warehouse")
+w = next(p for p in wh["products"] if p["name"] == "Whisky mini")
+assert w["stock"] == 24 and w["cost_cents"] == 195 and w["ref"] == usd and w["plan_units"] == 40 and wh["rates"]["usd_e4"] == 37500, w
+assert prod()["price_cents"] == 1400 and prod()["name"] == "Sándwich de pollo" and prod()["stock"] == 9 and prod()["cost_cents"] == 500
+adm.call("POST", "/api/warehouse/plan", {"items": [{"id": w["id"], "price_cents": 1000, "plan_units": None}]})
+w = next(p for p in adm.call("GET", "/api/warehouse")["products"] if p["name"] == "Whisky mini")
+assert w["price_cents"] == 1000 and w["plan_units"] is None
+assert not {"ref", "ref_cost_e4"} & set(rec.call("GET", "/api/products")["products"][0])
+cuadra()
+ok("importación: todo o nada, dólares por paquete, sin duplicados, solo administrador")
 print("TODO OK")

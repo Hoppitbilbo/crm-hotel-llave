@@ -3,16 +3,22 @@
 // quindi o va a buon fine tutta o non lascia traccia.
 
 import * as analytics from "./analytics";
+import * as awards from "./awards";
 import * as cash from "./cash";
+import * as catalog from "./catalog";
 import * as cleaning from "./cleaning";
 import { type Ctx, type Features, type Module, type User, parseFeatures } from "./ctx";
 import { type CryptoKey, DUMMY_HASH, MIN_PASSWORD, encrypt, hashPassword, importKey, randomToken, verifyPassword } from "./crypto";
 import { DEMO_GUESTS, DEMO_USERS, isEmpty, migrate, seed, seedDemo } from "./db";
 import * as dni from "./dni";
 import * as expenses from "./expenses";
+import * as keys from "./keys";
 import * as pos from "./pos";
+import * as reminders from "./reminders";
 import * as report from "./report";
 import * as rooms from "./rooms";
+import * as staff from "./staff";
+import * as stock from "./stock";
 import * as streaming from "./streaming";
 import * as sunat from "./sunat";
 import * as users from "./users";
@@ -54,7 +60,17 @@ const ROUTES: [string, string, Handler, Module?][] = [
   ["POST", "/cash/close", cash.close],
   ["GET", "/products", pos.list],
   ["POST", "/products", pos.upsert],
-  ["POST", "/products/:id/stock", pos.adjustStock],
+  ["POST", "/products/:id/stock", stock.adjust],
+  // almacén (solo admin)
+  ["GET", "/products/:id/moves", stock.moves],
+  ["GET", "/warehouse", stock.warehouse],
+  ["POST", "/warehouse/count", stock.count],
+  ["GET", "/products/export", catalog.exportProducts],
+  ["POST", "/products/import", catalog.importProducts],
+  ["POST", "/warehouse/plan", catalog.savePlan],
+  ["POST", "/warehouse/rates", catalog.setRates],
+  ["POST", "/purchases", stock.buy],
+  ["POST", "/purchases/:id/cancel", stock.cancelPurchase],
   ["POST", "/sales/direct", pos.directSale],
   // SUNAT
   ["GET", "/receipts", sunat.list],
@@ -83,6 +99,31 @@ const ROUTES: [string, string, Handler, Module?][] = [
   ["GET", "/expenses", expenses.list],
   ["POST", "/expenses", expenses.create],
   ["POST", "/expenses/:id/delete", expenses.remove],
+  // personale e recordatorios: solo admin; chiavi: la reception vede, consegna e riceve
+  ["GET", "/staff", staff.list],
+  ["POST", "/staff", staff.upsert],
+  ["GET", "/staff/:id/private", staff.privateData],
+  ["POST", "/staff/:id/end", staff.end],
+  ["GET", "/payroll", staff.payroll],
+  ["POST", "/payroll", staff.addItem],
+  ["POST", "/payroll/payday", staff.setPayday],
+  ["POST", "/payroll/:id/delete", staff.removeItem],
+  ["GET", "/keys", keys.list],
+  ["POST", "/keys", keys.upsert],
+  ["GET", "/keys/:id/history", keys.history],
+  ["POST", "/keys/:id/give", keys.give],
+  ["POST", "/keys/:id/return", keys.giveBack],
+  ["GET", "/reminders", reminders.list],
+  ["POST", "/reminders", reminders.upsert],
+  ["POST", "/reminders/:id/done", reminders.done],
+  ["POST", "/reminders/:id/delete", reminders.remove],
+  // quejas (reception registra, admin decide) e premi della limpieza
+  ["GET", "/complaints", awards.complaints],
+  ["POST", "/complaints", awards.complain],
+  ["POST", "/complaints/:id/review", awards.review],
+  ["GET", "/awards", awards.list],
+  ["POST", "/awards", awards.give],
+  ["POST", "/awards/rules", awards.setRules],
   // RENIEC
   ["GET", "/dni", dni.lookup, "reniec"],
   ["GET", "/audit", report.auditLog],

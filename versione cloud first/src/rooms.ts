@@ -4,6 +4,11 @@ import { currentShift, validMethod } from "./cash";
 import { type Ctx, adminApproval, checkAdminPin, isAdmin, requireRole } from "./ctx";
 import { encrypt } from "./crypto";
 import { ageOn, overtime, validGuestDoc } from "./logic";
+import { complaintAlerts } from "./awards";
+import { keyAlerts } from "./keys";
+import { reminderAlerts } from "./reminders";
+import { staffAlerts } from "./staff";
+import { expiryAlerts, moveStock } from "./stock";
 import { accountAlerts, coverage } from "./streaming";
 import { externalRef, recordPayment } from "./billing";
 import { Line, customer } from "./sunat";
@@ -43,7 +48,8 @@ const setState = (db: Db, id: number, state: string) =>
 
 // ---------------- tablero ----------------
 
-type Alert = { level: string; kind: string; text: string; room_id?: number };
+/** section: scheda (e sezione) da aprire con un tocco, es. "personal/pagos". */
+type Alert = { level: string; kind: string; text: string; room_id?: number; section?: string };
 
 export function board(c: Ctx) {
   requireRole(c.user, "admin", "recepcion");
@@ -107,8 +113,12 @@ export function board(c: Ctx) {
   const rejected = db.val("SELECT COUNT(*) FROM receipts WHERE status='rechazado'");
   if (rejected > 0) alerts.push({ level: "alta", kind: "sunat", text: `${rejected} comprobantes rechazados` });
   const low = db.all<{ name: string; stock: number }>("SELECT name,stock FROM products WHERE active=1 AND stock IS NOT NULL AND stock<=min_stock");
-  if (low.length) alerts.push({ level: "media", kind: "stock", text: `Stock bajo: ${low.map((p) => `${p.name} (${p.stock})`).join(", ")}` });
+  if (low.length) alerts.push({ level: "media", kind: "stock", text: `Stock bajo: ${low.map((p) => `${p.name} (${p.stock})`).join(", ")}`, section: isAdmin(c.user) ? "almacen" : undefined });
   alerts.push(...accountAlerts(db));
+  if (isAdmin(c.user)) {
+    alerts.push(...[...reminderAlerts(db), ...keyAlerts(db), ...staffAlerts(db), ...complaintAlerts(db)].map((a) => ({ ...a, kind: "personal", section: `personal/${a.section}` })));
+    alerts.push(...expiryAlerts(db).map((a) => ({ ...a, kind: "vencimiento", section: "almacen" })));
+  }
 
   const tariffs = db.all(
     `SELECT id,type_id,name,kind,minutes,price_cents,extra_block_min,extra_price_cents,tolerance_min
@@ -222,13 +232,10 @@ export function charge(c: Ctx) {
     const { number } = roomBasic(db, id);
     const s = openStay(db, id);
     if (!s) throw conflict(`La ${number} no tiene turno abierto`);
-    const p = db.one<{ name: string; price_cents: number; stock: number | null }>(
-      "SELECT name,price_cents,stock FROM products WHERE id=? AND active=1 AND amenity=0", productId);
+    const p = db.one<{ name: string; price_cents: number }>(
+      "SELECT name,price_cents FROM products WHERE id=? AND active=1 AND amenity=0", productId);
     if (!p) throw bad("Producto no disponible");
-    if (p.stock != null) {
-      if (p.stock < qty) throw conflict(`Solo quedan ${p.stock} de ${p.name}`);
-      db.run("UPDATE products SET stock=stock-? WHERE id=?", qty, productId);
-    }
+    moveStock(db, c.user.id, productId, -qty, "venta", { note: `habitación ${number}` });
     db.run("INSERT INTO sales(stay_id,product_id,qty,unit_cents,mode,created_at,user_id) VALUES(?,?,?,?,'cargo',?,?)",
       s.id, productId, qty, p.price_cents, nowS(), c.user.id);
     audit(db, c.user.id, "cargo", id, `${number} · ${qty} x ${p.name}`);

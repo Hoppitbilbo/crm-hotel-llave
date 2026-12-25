@@ -3,7 +3,7 @@
 
 import { type Ctx, requireRole } from "./ctx";
 import { EXPENSE_CATEGORIES } from "./db";
-import { addDays, audit, bad, bool, int, isDate, notFound, nowS, soles, str, todayPe } from "./util";
+import { addDays, audit, bad, bool, conflict, int, isDate, notFound, nowS, soles, str, todayPe } from "./util";
 
 export function list(c: Ctx) {
   requireRole(c.user, "admin");
@@ -43,6 +43,12 @@ export function remove(c: Ctx) {
     const e = c.db.one<{ day: string; category: string; description: string; amount_cents: number }>(
       "SELECT day, category, description, amount_cents FROM expenses WHERE id=?", c.params[0]);
     if (!e) throw notFound("Gasto no encontrado");
+    if (c.db.val("SELECT COUNT(*) FROM staff_items WHERE expense_id=?", c.params[0]) > 0) {
+      throw conflict("Es un pago de personal: bórralo desde Personal → Pagos");
+    }
+    if (c.db.val("SELECT COUNT(*) FROM purchases WHERE expense_id=?", c.params[0]) > 0) {
+      throw conflict("Es una compra de almacén: anúlala desde Almacén");
+    }
     c.db.run("DELETE FROM expenses WHERE id=?", c.params[0]);
     audit(c.db, c.user.id, "gasto_borrado", null, `${e.day} · ${e.category} · ${e.description} · ${soles(e.amount_cents)}`);
     return { ok: true };

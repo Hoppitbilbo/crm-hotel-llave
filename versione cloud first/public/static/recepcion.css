@@ -92,8 +92,8 @@ h4.sub, .lbl, .d-sec > label, .rail-heading, .cat { display: block; font-size: 1
          background: none; text-align: left; font-size: 13px; line-height: 17px; color: var(--blue-ink); }
 .alert svg { width: 16px; height: 16px; flex: none; margin-top: 1px; }
 .alert.alta { color: var(--state-over-text); }
-.alert[data-room] { cursor: pointer; }
-.alert[data-room]:active { background: rgba(255, 255, 255, .6); }
+.alert[data-room], .alert[data-section] { cursor: pointer; }
+.alert[data-room]:active, .alert[data-section]:active { background: rgba(255, 255, 255, .6); }
 .calm { padding: 11px 4px; font-size: 13px; color: var(--muted-note); border-bottom: 1px solid var(--rule-alert); }
 .report-row { display: flex; align-items: flex-start; gap: 10px; padding: 12px 4px; border-bottom: 1px solid var(--rule-alert); }
 .report-icon { width: 26px; height: 26px; border: 1px solid var(--report-icon-border); border-radius: 4px; display: inline-flex; align-items: center;
@@ -213,6 +213,27 @@ h4.sub, .lbl, .d-sec > label, .rail-heading, .cat { display: block; font-size: 1
 .acct .life i { display: block; height: 100%; }
 .chips { display: flex; gap: 6px; flex-wrap: wrap; }
 .chips span { font-size: 12px; background: var(--rail-bg); border: 1px solid var(--rule-alert); border-radius: 4px; padding: 2px 8px; font-variant-numeric: tabular-nums; }
+
+/* ---------- personal ---------- */
+.ps-nav { width: fit-content; max-width: 100%; overflow-x: auto; margin-bottom: 16px; }
+.ps-acts { white-space: nowrap; }
+.ps-gap { margin-top: 12px; }
+.ps-month { width: min(240px, 100%); }
+.ps-month .inp { min-height: var(--tap); padding: 0 12px; border: 1px solid var(--rule-alert); border-radius: var(--btn-radius); background: #fff; }
+#v-personal a.btn { text-decoration: none; }
+
+/* ---------- almacén ---------- */
+.al-line { margin: 0 0 12px; padding: 4px 12px 2px; border: 1px solid var(--rule-alert); border-radius: 6px; }
+.al-check { display: flex; align-items: center; gap: 8px; min-height: var(--tap); }
+.modal .al-check input { width: 24px; min-height: 24px; height: 24px; }
+
+.al-three { grid-template-columns: 1fr 1fr 1fr; }
+.al-tools { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
+.al-tools .field { margin: 0; flex: 0 1 190px; min-width: 0; }
+.al-cols { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 0 12px; }
+[data-kpi], [data-preview] .panel + .panel { margin-top: 12px; }
+.al-num { width: 100px; text-align: right; }
+.panel .al-check input { width: 24px; height: 24px; }
 
 /* ---------- pie ---------- */
 .foot { background: var(--blue-band-foot); padding: 10px max(19px, env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(19px, env(safe-area-inset-left));
