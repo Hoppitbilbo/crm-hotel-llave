@@ -57,7 +57,11 @@ async function start(saved, sample = false) {
     }
     return result;
   }
-  window.llaveDemo = { request, reset };
+  window.llaveDemo = { request, reset, names: new Map([
+    ["00000000", "Ana Ejemplo"],
+    ["00000001", "Luis Prueba"],
+    ["00000002", "María Demo"],
+  ]) };
   if (!saved) {
     await api("POST", "/login", { username: "rosa", password: "rosa1234" });
     if (!sample) {

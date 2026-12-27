@@ -32,7 +32,7 @@ export async function renderModules(root) {
     ${reniecPanel(reniec)}</div>`;
   const [sunatForm, reniecForm] = root.querySelectorAll("form");
   if (window.llaveDemo) {
-    reniecForm.parentElement.innerHTML = "<h3>RENIEC</h3><p>Consulta de documentos desactivada en la demo. Usa datos ficticios.</p>";
+    reniecForm.parentElement.innerHTML = "<h3>RENIEC</h3><p>Prueba el autocompletado con los DNI ficticios 00000001 y 00000002. La demo no consulta documentos reales.</p>";
   }
   const reload = async (message) => { await reloadMe(); toast(message); await renderModules(root); };
   const setSunat = async (active) => {

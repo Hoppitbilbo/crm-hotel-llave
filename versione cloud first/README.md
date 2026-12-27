@@ -260,7 +260,7 @@ Todos los derechos reservados: el código es público solo para consulta y no se
 
 ## Demo pública en Vercel
 
-La demo usa el motor de Llave con SQLite WebAssembly. La base temporal permanece en la pestaña del visitante (sessionStorage). Evita datos de huéspedes, contraseñas reales y credenciales fiscales. SUNAT y RENIEC no reciben datos. El enlace a WhatsApp abre una conversación y tú decides si envías el mensaje.
+La demo usa el motor de Llave con SQLite WebAssembly. La base temporal permanece en la pestaña del visitante (sessionStorage). Evita datos de huéspedes, contraseñas reales y credenciales fiscales. SUNAT y RENIEC no reciben datos. En el registro, los DNI ficticios `00000001` y `00000002` completan el nombre localmente. Para consultar DNI reales en el sistema con inicio de sesión, activa RENIEC con un token de Decolecta en **Configuración → SUNAT y RENIEC**. El enlace a WhatsApp abre una conversación y tú decides si envías el mensaje.
 
 En **Configuración → Asistente** puedes repetir el tutorial, añadir habitaciones sin borrar las existentes o reiniciar la prueba. La versión del servidor incluye el tutorial y el asistente para agregar habitaciones, sin reinicio de datos.
 

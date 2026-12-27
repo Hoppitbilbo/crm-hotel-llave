@@ -293,3 +293,5 @@ h4.sub, .lbl, .d-sec > label, .rail-heading, .cat { display: block; font-size: 1
   .d-head { margin-left: -16px; margin-right: -16px; padding-left: 16px; }
   .watermark { display: none; }
 }
+
+.dni-status { display:block; font-size:13px; font-weight:400; line-height:1.35; color:#315d7b; }

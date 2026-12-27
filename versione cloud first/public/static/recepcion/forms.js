@@ -1,6 +1,6 @@
 // Formularios que se redibujan enteros: lo escrito vive en un objeto (form), no en el DOM.
 // data-k="ruta": campo que se escribe. data-set="ruta" + data-val: opción que se elige.
-import { METHODS, api, docTypes, esc, fail, money } from "/static/common.js";
+import { METHODS, api, docTypes, esc, money } from "/static/common.js";
 import { hasSunat, state } from "/static/recepcion/state.js";
 
 const DEFAULT_ID_LIMIT_CENTS = 70000;
@@ -24,41 +24,72 @@ export function bindInputs(root, form) {
     input.addEventListener("input", store);
     input.addEventListener("change", store);
   });
-  // DNI → nombre desde RENIEC: al completar 8 dígitos (o al pasar el tipo a DNI) se llena "Nombre".
-  root.querySelectorAll("[data-dni]").forEach((input) => {
-    const person = input.dataset.dni;
-    const lookup = () => lookupDni(root, form, person);
-    input.addEventListener("input", lookup);
-    root.querySelector(`[data-k="${person}.doc_type"]`)?.addEventListener("change", lookup);
+  root.querySelectorAll("[data-dni]").forEach(input => {
+    const path = input.dataset.dni;
+    const person = getPath(form, path);
+    const type = root.querySelector(`[data-k="${path}.doc_type"]`);
+    const name = root.querySelector(`[data-k="${path}.name"]`);
+    const hint = document.createElement("small");
+    hint.className = "dni-status";
+    hint.setAttribute("role", "status");
+    name.closest("label").append(hint);
+    const demo = window.llaveDemo?.names;
+    if (demo && demo.get(person.doc) === person.name && person.name) autoNames.set(person, person.name);
+    function update(changed) {
+      const isDni = type.value === "DNI";
+      input.inputMode = isDni ? "numeric" : "text";
+      const dni = input.value.trim();
+      if (changed && autoNames.has(person)) {
+        if (person.name === autoNames.get(person)) name.value = person.name = "";
+        autoNames.delete(person);
+      }
+      if (changed) pending.delete(person);
+      hint.textContent = "";
+      if (!isDni) return;
+      if (!demo && !state.me.features.reniec) {
+        hint.textContent = "RENIEC desactivado. Escribe el nombre a mano.";
+        return;
+      }
+      hint.textContent = demo ? "Demo ficticia · Prueba 00000001 o 00000002" : "El nombre se completa con los 8 dígitos del DNI.";
+      if (!/^\d{8}$/.test(dni)) return;
+      if (demo) {
+        const example = demo.get(dni);
+        if (!example) hint.textContent = "Solo datos ficticios. Usa 00000001 o 00000002.";
+        else if (changed) {
+          name.value = person.name = example;
+          autoNames.set(person, example);
+        }
+        return;
+      }
+      if (!changed && !pending.has(person)) return;
+      const request = pending.get(person) ?? api("GET", `/dni?numero=${dni}`);
+      pending.set(person, request);
+      hint.textContent = "Buscando en RENIEC…";
+      const current = () => pending.get(person) === request && root.contains(input) &&
+        getPath(form, path) === person && type.value === "DNI" && input.value.trim() === dni;
+      request.then(result => {
+        if (!current()) return;
+        name.value = person.name = result.name;
+        autoNames.set(person, result.name);
+        hint.textContent = "Nombre completado con RENIEC";
+      }, error => {
+        if (current()) hint.textContent = error.message;
+      }).finally(() => { if (pending.get(person) === request) pending.delete(person); });
+    }
+    name.addEventListener("input", () => {
+      autoNames.delete(person);
+      pending.delete(person);
+      hint.textContent = "";
+    });
+    input.addEventListener("input", () => update(true));
+    type.addEventListener("change", () => update(true));
+    update(false);
   });
 }
 
-// ---------- nombre desde RENIEC ----------
-const namesByDni = new Map();
-
-async function nameFromDni(dni) {
-  if (!namesByDni.has(dni)) namesByDni.set(dni, (await api("GET", `/dni?numero=${dni}`)).name);
-  return namesByDni.get(dni);
-}
-
-/** person: ruta de la persona en el formulario, por ejemplo "guests.0" o "receipt". */
-async function lookupDni(root, form, person) {
-  if (!state.me.features.reniec) return; // módulo RENIEC desactivado: el nombre se escribe a mano
-  const currentDoc = () => String(getPath(form, `${person}.doc`) ?? "").trim();
-  const dni = currentDoc();
-  const isDni = (getPath(form, `${person}.doc_type`) || "DNI") === "DNI";
-  if (!isDni || !/^\d{8}$/.test(dni)) return;
-  const nameInput = root.querySelector(`[data-k="${person}.name"]`);
-  const hint = nameInput?.placeholder ?? "";
-  if (nameInput) nameInput.placeholder = "Buscando en RENIEC…";
-  try {
-    const name = await nameFromDni(dni);
-    if (currentDoc() !== dni) return; // ya cambió el número
-    setPath(form, `${person}.name`, name);
-    if (nameInput) nameInput.value = name;
-  } catch (error) { fail(error); }
-  finally { if (nameInput) nameInput.placeholder = hint; }
-}
+// Solo durante la edición de esta persona. No conservar DNI en una caché global.
+const autoNames = new WeakMap();
+const pending = new WeakMap();
 
 // ---------- piezas comunes ----------
 const choice = (path, value, label, selected) => `<button data-set="${path}" data-val="${value}" class="${selected ? "on" : ""}">${label}</button>`;

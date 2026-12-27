@@ -151,3 +151,30 @@ test("wizard: crea gruppi, prezzi e nome insieme, senza sovrascrivere camere esi
   assert.equal(tariff.price_cents, 6550);
   assert.equal(tariff.minutes, 240);
 });
+
+test("DNI: consulta autenticata, verifica del documento ed errori Decolecta", async t => {
+  const { call, db } = await open();
+  const dni = "00000001";
+  const path = "/dni?numero=" + dni;
+  const fetcher = t.mock.method(globalThis, "fetch", async () =>
+    Response.json({ document_number: dni, full_name: "PRUEBA ANA" }));
+  await call("GET", path, undefined, 404);
+  await call("POST", "/settings/reniec", { active: true, token: "token-solo-test" });
+  await call("GET", "/dni?numero=123", undefined, 400);
+  assert.equal(fetcher.mock.callCount(), 0);
+  assert.deepEqual(await call("GET", path), { dni, name: "PRUEBA ANA" });
+  const [url, options] = fetcher.mock.calls[0].arguments;
+  assert.equal(url, "https://api.decolecta.com/v1/reniec/dni?numero=" + dni);
+  assert.equal(options.headers.authorization, "Bearer token-solo-test");
+  assert.ok(!JSON.stringify(db.all("SELECT * FROM audit")).includes(dni));
+  fetcher.mock.mockImplementation(async () => Response.json({
+    document_number: dni, first_name: "ANA", first_last_name: "PRUEBA", second_last_name: "DEMO",
+  }));
+  assert.equal((await call("GET", path)).name, "PRUEBA DEMO ANA");
+  fetcher.mock.mockImplementation(async () => Response.json({document_number: "00000002", full_name:"Otra persona"}));
+  await call("GET", path, undefined, 502);
+  for (const status of [401, 404, 429, 503]) {
+    fetcher.mock.mockImplementation(async () => new Response(null, {status}));
+    await call("GET", path, undefined, status === 404 ? 404 : 502);
+  }
+});

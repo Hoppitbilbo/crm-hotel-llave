@@ -52,6 +52,18 @@ try {
   await click(page,"Probar entrada ahora ↗");
   assert.equal(await page.locator(".fob").count(),7);
   assert.match(await page.locator("#drawer").innerText(),/76\.50/);
+  const dni = page.locator('[data-dni="guests.0"]');
+  const name = page.locator('[data-k="guests.0.name"]');
+  await dni.fill("00000001");
+  assert.equal(await name.inputValue(),"Luis Prueba");
+  await dni.fill("0000000");
+  assert.equal(await name.inputValue(),"");
+  await dni.fill("00000002");
+  assert.equal(await name.inputValue(),"María Demo");
+  await page.selectOption('[data-k="guests.0.doc_type"]', "CE");
+  assert.equal(await name.inputValue(),"");
+  await page.selectOption('[data-k="guests.0.doc_type"]', "DNI");
+  assert.equal(await name.inputValue(),"María Demo");
   await page.click('[data-act="checkin"]');
   await page.waitForSelector(".fob[data-state=ocupada]");
   await page.reload();

@@ -250,7 +250,7 @@ Con `LLAVE_DEMO=1` il database nuovo contiene anche 60 giorni di storico inventa
 
 ## Demo pubblica su Vercel
 
-La demo usa il motore di Llave con SQLite WebAssembly. Il database è temporaneo e resta nella scheda del visitatore (sessionStorage). Non usare dati di clienti, password reali o credenziali fiscali. Nessun invio a SUNAT o RENIEC. Il link WhatsApp apre una conversazione che l'utente può decidere di inviare.
+La demo usa il motore di Llave con SQLite WebAssembly. Il database è temporaneo e resta nella scheda del visitatore (sessionStorage). Non usare dati di clienti, password reali o credenziali fiscali. Nessun invio a SUNAT o RENIEC. Al check-in, i DNI fittizi `00000001` e `00000002` compilano il nome in locale. Per i DNI reali, nel gestionale con login attiva RENIEC in **Configuración → SUNAT y RENIEC** con un token Decolecta. Il link WhatsApp apre una conversazione che l'utente può decidere di inviare.
 
 In **Configuración → Asistente** puoi riaprire il tutorial, aggiungere camere senza cancellare quelle esistenti o azzerare la prova. Nel gestionale server la stessa sezione offre tutorial e aggiunta di camere, senza azzeramento.
 
