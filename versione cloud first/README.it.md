@@ -39,7 +39,7 @@ Per gli hotel senza cucina, che comprano dai ristoranti vicini e rivendono con u
 5. **Se il ristorante non consegna**, «Mandar a recoger»: chi va vede indirizzo, cosa chiedere e quanti soldi portare, poi sale direttamente in stanza.
 6. **Pagare il fornitore**: contanti dalla cassa, Yape o Plin, per un pedido o per tutto il debito. I contanti escono dall'atteso della chiusura. Se il monto è diverso da quello concordato serve una nota (es. «+ mototaxi»).
 
-In fondo alla scheda, **Contactos** apre WhatsApp o la chiamata con ogni fornitore e dipendente. Da telefono e tablet si apre l'app; da PC l'app desktop o WhatsApp Web, dove va collegato una volta il WhatsApp dell'hotel. I numeri si mettono in Configuración → Proveedores e in Usuarios.
+In fondo alla scheda, **Contactos** apre WhatsApp o la chiamata con ogni fornitore e dipendente. Da telefono e tablet si apre l'app; da PC l'app desktop o WhatsApp Web, dove va collegato una volta il WhatsApp dell'hotel. I numeri si mettono in Configuración → Proveedores e in Personal · RR. HH.
 
 Non si può chiudere il conto con pedidos non consegnati. Annullarne uno lo toglie dal conto; se il fornitore ha già accettato serve la password di un amministratore. Il costo dei fornitori entra da solo nei gastos dell'Análisis: non va registrato a mano.
 
@@ -225,7 +225,7 @@ Nel pannello hPanel: *Websites → Add website → Node.js app*. Carica la carte
 
 1. Entra con l'amministratore di `LLAVE_ADMIN_USER` / `LLAVE_ADMIN_PASSWORD`.
 2. Menu in alto a destra → **Cambiar contraseña**.
-3. Scheda **Usuarios** → **+ Nuevo usuario**: nome, utente (minuscole, senza spazi), password di almeno 8 caratteri, ruolo.
+3. Scheda **Personal · RR. HH.** → **+ Nuevo empleado**: nome, utente (minuscole, senza spazi), password di almeno 8 caratteri, ruolo.
 4. Per togliere l'accesso a qualcuno: **Editar** → togli "Puede entrar". Le sue sessioni aperte si chiudono subito.
 
 Le azioni sensibili (condonare il tempo extra, annullare un comprobante, sbloccare una stanza) chiedono la password di un amministratore. Dopo 5 tentativi sbagliati sullo stesso utente, o 10 dallo stesso indirizzo, l'accesso si blocca per 60 secondi.
@@ -255,3 +255,13 @@ La demo usa il motore di Llave con SQLite WebAssembly. Il database è temporaneo
 In **Configuración → Asistente** puoi riaprire il tutorial, aggiungere camere senza cancellare quelle esistenti o azzerare la prova. Nel gestionale server la stessa sezione offre tutorial e aggiunta di camere, senza azzeramento.
 
 Con Node 22.13 o successivo, esegui `npm ci`, `npx playwright install chromium` e `npm run test:demo`. Quest'ultimo compila e verifica la demo locale. Per la pubblicazione manuale usa `npm run build:demo`, poi dalla sola cartella `showcase-out` esegui `vercel link --project llave-hotel-demo` e `vercel deploy --prod`. Verifica il sito con `node showcase/test.mjs https://llave-hotel-demo.vercel.app` dalla cartella del progetto.
+
+## Acquisti, ricevute e personale
+
+In **Gastos e inventario → Registrar gasto** scegli un fornitore o inseriscine uno nuovo. Per caricare 24 rotoli per S/ 48, scegli **Nuevo insumo de limpieza**, scrivi «Papel higiénico (rollos)», quantità 24 e costo totale 48. Il totale entra una volta nei gastos. Le pulizie scalano le quantità usate quando si chiude la checklist. Ogni spesa registra al massimo un prodotto. Per fatture con più articoli ripartisci il totale fra le righe, senza duplicare la spesa.
+
+**Tomar foto** acquisisce immagini fino a 3000 px sul lato lungo. **Adjuntos** permette di aggiungere e scaricare più foto e PDF anche in seguito (5 MB per file sul server). Le ricevute restano nel database e nei backup, separate dalle foto temporanee delle pulizie. Per eliminare un allegato o una spesa serve la propria password amministratore. Prima di cancellare una spesa elimina singolarmente gli allegati. Lo storno della quantità acquistata non può portare le scorte sotto zero.
+
+**Personal · RR. HH.** gestisce mansione, ingresso, turno abituale, stipendio indicativo e accesso. Disattiva «Puede entrar» per registrare chi non ha un account operativo. Per riattivarlo assegna una password nuova. Lo stipendio non genera pagamenti o spese automatiche.
+
+Nella demo usa **Probar la app de limpieza** per aprire la checklist e **Volver a recepción** per tornare. Usa solo documenti fittizi piccoli perché lo spazio della scheda è limitato.

@@ -9,7 +9,7 @@ import { gzipSync } from "node:zlib";
 import { loadAssets, serveAsset } from "./assets.ts";
 import { backup } from "./backup.ts";
 import { BACKUPS_TO_KEEP, DATA_DIR, HOST, PORT, PUBLIC_DIR, TRUST_PROXY } from "./config.ts";
-import { Hotel, MAX_BODY, type ReqInfo } from "./hotel.ts";
+import { Hotel, bodyLimit, type ReqInfo } from "./hotel.ts";
 import { SECURITY_HEADERS, brotli, pickEncoding } from "./http.ts";
 import { Db } from "./sql.ts";
 import { DAY, MIN } from "./time.ts";
@@ -36,13 +36,14 @@ function clientInfo(req: IncomingMessage): ReqInfo {
   };
 }
 
-/** Corpo della richiesta, o null se supera MAX_BODY. */
+/** Corpo della richiesta, o null se supera il limite della rotta. */
 async function readBody(req: IncomingMessage): Promise<Buffer | null> {
+  const limit = bodyLimit((req.url ?? "").split("?")[0]);
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of req) {
     size += chunk.length;
-    if (size > MAX_BODY) return null;
+    if (size > limit) return null;
     chunks.push(chunk);
   }
   return Buffer.concat(chunks);

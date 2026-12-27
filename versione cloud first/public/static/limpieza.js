@@ -96,6 +96,7 @@ async function showQueue() {
   app.innerHTML = `
     <p class="hello">${greeting()}, ${esc(me.name)}</p>
     <p class="sub">${waiting.length ? `${waiting.length} por limpiar · ${queue.free_count} libres` : `${queue.free_count} habitaciones libres`}</p>
+    ${window.llaveDemo && !mine && !waiting.length && queue.free_count ? `<button class="mid go" id="simulate">Poner la habitación ${esc(queue.free_rooms[0].number)} en la cola de limpieza</button>` : ""}
     ${mine ? myCleaningCard(mine) : ""}
     ${queue.free_count === 0 && waiting.length ? `<div class="banner"><b>No hay cuartos libres</b>Hay clientes esperando: empieza por la que lleva más tiempo.</div>` : ""}
     ${waiting.map((room, i) => waitingCard(room, { isFirst: i === 0, isBusy: !!mine })).join("") || `<div class="empty"><b>TODO LIMPIO</b>No hay habitaciones por limpiar.</div>`}
@@ -103,6 +104,7 @@ async function showQueue() {
     <h3 class="sec">¿Algo raro?</h3>
     <button class="mid" id="orphan" ${mine ? "disabled" : ""} style="width:100%">Encontré usada una habitación “libre”</button>`;
   onClick(app, {
+    "#simulate": () => { window.llaveDemo.prepareCleaning(); return showQueue(); },
     "[data-start]": orRefreshQueue(async (button) => {
       button.disabled = true;
       const { cleaning_id } = await api("POST", "/cleaning/start", { room_id: +button.dataset.start });
@@ -158,19 +160,20 @@ function reportOrphan(freeRooms) {
 }
 
 // ---------- borrador en el teléfono: si la página se recarga, no se pierde lo respondido ----------
+const drafts = () => window.llaveDemo ? sessionStorage : localStorage;
 const draftKey = (cleaningId) => `llave-limpieza-${cleaningId}`;
 
 function readDraft(cleaningId) {
   let saved = null;
-  try { saved = JSON.parse(localStorage.getItem(draftKey(cleaningId))); } catch { /* sin almacenamiento */ }
+  try { saved = JSON.parse(drafts().getItem(draftKey(cleaningId))); } catch { /* sin almacenamiento */ }
   return { answers: saved?.ans ?? {}, incidents: saved?.incidents ?? [], used: saved?.used ?? {} };
 }
 function saveDraft() {
   const { id, answers, incidents, used } = current;
-  try { localStorage.setItem(draftKey(id), JSON.stringify({ ans: answers, incidents, used })); } catch { /* sin almacenamiento */ }
+  try { drafts().setItem(draftKey(id), JSON.stringify({ ans: answers, incidents, used })); } catch { /* sin almacenamiento */ }
 }
 function deleteDraft(cleaningId) {
-  try { localStorage.removeItem(draftKey(cleaningId)); } catch { /* sin almacenamiento */ }
+  try { drafts().removeItem(draftKey(cleaningId)); } catch { /* sin almacenamiento */ }
 }
 
 // ---------- checklist ----------
@@ -270,7 +273,7 @@ const reasonFields = (item, reason) => `<div class="why"><div class="chips">${RE
 
 function photoRow(item) {
   const photos = current.data.photos.filter((photo) => photo.item_id === item.id);
-  return `<div class="photo-row">${photos.map((photo) => `<img src="/api/photos/${photo.id}" alt="foto" loading="lazy" decoding="async">`).join("")}
+  return `<div class="photo-row">${photos.map((photo) => `<img src="${window.llaveDemo ? window.llaveDemo.photo(photo.id) : `/api/photos/${photo.id}`}" alt="foto" loading="lazy" decoding="async">`).join("")}
       <label class="photo-btn">Foto<input type="file" accept="image/*" capture="environment" data-file="${item.id}" hidden></label></div>`;
 }
 

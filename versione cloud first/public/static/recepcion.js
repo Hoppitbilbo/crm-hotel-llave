@@ -19,6 +19,7 @@ const QUOTE_MS = 20_000;
 /** isVisible se evalúa después de cargar el usuario. */
 const TABS = {
   tablero: { label: "Tablero", render: renderBoard },
+  gastos: { label: "Gastos e inventario", render: async () => (await import("/static/analisis/expenses.js")).renderExpenses(), isVisible: isAdmin },
   pedidos: { label: "Pedidos", render: renderOrders },
   caja: { label: "Caja", render: renderCaja },
   // sin SUNAT la pestaña queda solo si hay comprobantes antiguos que consultar
@@ -26,7 +27,7 @@ const TABS = {
   streaming: { label: "Streaming", render: renderStreaming },
   hoy: { label: "Hoy", render: renderToday, isVisible: isAdmin },
   analisis: { label: "Análisis", render: renderAnalysis, isVisible: isAdmin },
-  usuarios: { label: "Usuarios", render: renderUsers, isVisible: isAdmin },
+  usuarios: { label: "Personal · RR. HH.", render: renderUsers, isVisible: isAdmin },
   registro: { label: "Registro", render: renderAudit, isVisible: isAdmin },
   configuracion: { label: "Configuración", render: renderSettings, isVisible: isAdmin },
 };

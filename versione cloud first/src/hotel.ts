@@ -22,7 +22,8 @@ export type Env = InstallEnv & EnvModules & SandboxEnv & { LLAVE_KEY?: string };
 /** Dati della connessione che solo il server HTTP conosce. */
 export type ReqInfo = { ip: string; secure: boolean };
 
-export const MAX_BODY = 2 * 1024 * 1024;
+export const bodyLimit = (path: string) =>
+  /^\/api\/expenses\/\d+\/files$/.test(path) ? 7 * 1024 * 1024 : 2 * 1024 * 1024;
 const SESSION_HOURS = 16;
 const SESSION_COOKIE = "llave_s";
 const MODULE_NAME: Record<Module, string> = { sunat: "SUNAT (comprobantes electrónicos)", reniec: "RENIEC (consulta de DNI)" };
@@ -36,8 +37,8 @@ function tokenFrom(req: Request): string | null {
   return cookies.find((cookie) => cookie.startsWith(prefix))?.slice(prefix.length) || null;
 }
 
-function parseBody(text: string): Json {
-  if (text.length > MAX_BODY) throw new HttpError(413, "Datos demasiado grandes");
+function parseBody(text: string, path: string): Json {
+  if (text.length > bodyLimit(path)) throw new HttpError(413, "Datos demasiado grandes");
   if (!text) return {};
   try { return obj(JSON.parse(text)); } catch { throw bad("Datos no válidos"); }
 }
@@ -167,7 +168,7 @@ export class Hotel {
     const url = new URL(req.url);
     const path = url.pathname.replace(/^\/api/, "");
     const isPost = req.method === "POST";
-    const body = isPost ? parseBody(await req.text()) : {};
+    const body = isPost ? parseBody(await req.text(), url.pathname) : {};
 
     if (isPost && path === "/login") return this.login(body, info);
     if (isPost && path === "/logout") return this.logout(req);

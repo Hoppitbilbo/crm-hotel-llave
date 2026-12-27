@@ -73,7 +73,7 @@ export function modal(html, { onClose } = {}) {
   back.className = "modal-back";
   back.innerHTML = `<div class="modal" role="dialog" aria-modal="true">${html}</div>`;
   const close = () => { back.remove(); document.removeEventListener("keydown", key); onClose?.(); };
-  const key = (e) => e.key === "Escape" && close();
+  const key = (e) => e.key === "Escape" && back === [...document.querySelectorAll(".modal-back")].at(-1) && close();
   back.addEventListener("click", (e) => { if (e.target === back || e.target.closest("[data-close]")) close(); });
   document.addEventListener("keydown", key);
   document.body.append(back);
@@ -86,7 +86,7 @@ export function askAdminPin(title = "Autorización") {
   return new Promise((resolve) => {
     // al cerrar sin autorizar vale null; después de autorizar, este segundo resolve no tiene efecto
     const { el, close } = modal(`<h3>${esc(title)}</h3>
-      <p>Esta acción queda registrada. Un administrador escribe su contraseña.</p>
+      <p>Esta acción queda registrada. Ingresa la contraseña de administración.${window.llaveDemo ? " En la demo: rosa1234." : ""}</p>
       <input type="password" autocomplete="off" placeholder="Contraseña de administrador">
       <div class="actions"><button class="btn ghost" data-close>Cancelar</button><button class="btn dark" data-ok>Autorizar</button></div>`,
       { onClose: () => resolve(null) });

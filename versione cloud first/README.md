@@ -41,7 +41,7 @@ Para hostales sin cocina, que compran a restaurantes vecinos y revenden con un r
 5. **Si el restaurante no trae el pedido**, «Mandar a recoger»: quien va ve la dirección, qué pedir y cuánto dinero llevar, y luego sube directo a la habitación.
 6. **Pagar al proveedor**: efectivo de la caja, Yape o Plin, por un pedido o por toda la deuda. El efectivo se descuenta del cierre. Si el monto no es el acordado hace falta una nota (ej. «+ mototaxi»).
 
-Al final de la pestaña, **Contactos** abre WhatsApp o la llamada con cada proveedor y empleado. En celular y tablet se abre la app; en la PC, la app de escritorio o WhatsApp Web, donde se vincula una vez el WhatsApp del hotel. Los números se ponen en Configuración → Proveedores y en Usuarios.
+Al final de la pestaña, **Contactos** abre WhatsApp o la llamada con cada proveedor y empleado. En celular y tablet se abre la app; en la PC, la app de escritorio o WhatsApp Web, donde se vincula una vez el WhatsApp del hotel. Los números se ponen en Configuración → Proveedores y en Personal · RR. HH.
 
 No se puede cerrar la cuenta con pedidos sin entregar. Cancelar uno lo quita de la cuenta; si el proveedor ya aceptó, hace falta la contraseña de un administrador. El costo de los proveedores entra solo en los gastos de Análisis: no hay que registrarlo a mano.
 
@@ -231,7 +231,7 @@ En hPanel: *Websites → Add website → Node.js app*. Sube la carpeta (zip o Gi
 
 1. Ingresa con el administrador de `LLAVE_ADMIN_USER` / `LLAVE_ADMIN_PASSWORD`.
 2. Menú arriba a la derecha → **Cambiar contraseña**.
-3. Pestaña **Usuarios** → **+ Nuevo usuario**: nombre, usuario (minúsculas, sin espacios), contraseña de al menos 8 caracteres, rol.
+3. Pestaña **Personal · RR. HH.** → **+ Nuevo empleado**: nombre, usuario (minúsculas, sin espacios), contraseña de al menos 8 caracteres, rol.
 4. Para quitarle el acceso a alguien: **Editar** → desmarca "Puede entrar". Sus sesiones abiertas se cierran de inmediato.
 
 Las acciones sensibles (condonar tiempo extra, anular un comprobante, desbloquear una habitación) piden la contraseña de un administrador. Tras 5 intentos fallidos con el mismo usuario, o 10 desde la misma dirección, el acceso se bloquea 60 segundos.
@@ -265,3 +265,13 @@ La demo usa el motor de Llave con SQLite WebAssembly. La base temporal permanece
 En **Configuración → Asistente** puedes repetir el tutorial, añadir habitaciones sin borrar las existentes o reiniciar la prueba. La versión del servidor incluye el tutorial y el asistente para agregar habitaciones, sin reinicio de datos.
 
 Con Node 22.13 o superior, ejecuta `npm ci`, `npx playwright install chromium` y `npm run test:demo` para compilar y probar la demo local. Para publicar manualmente usa `npm run build:demo` y desde la carpeta `showcase-out` ejecuta `vercel link --project llave-hotel-demo` y `vercel deploy --prod`. Verifica el sitio con `node showcase/test.mjs https://llave-hotel-demo.vercel.app` desde la carpeta del proyecto.
+
+## Compras, documentos y personal
+
+En **Gastos e inventario → Registrar gasto** selecciona un proveedor o registra uno nuevo. Para comprar 24 rollos por S/ 48, elige **Nuevo insumo de limpieza**, escribe «Papel higiénico (rollos)», cantidad 24 y costo total 48. Se registra el gasto una sola vez. Al terminar una limpieza se descuentan las unidades usadas. Cada gasto admite un producto. Si una factura incluye varios artículos, distribuye el total entre los registros sin duplicarlo.
+
+**Tomar foto** guarda imágenes de hasta 3000 px de lado mayor. **Adjuntos** permite añadir y descargar varias fotos y PDF incluso después de registrar la compra (5 MB por archivo en el servidor). Los documentos quedan en la base y sus copias, separados de las fotos temporales de limpieza. Usa tu contraseña de administrador para eliminar cada adjunto y después, si corresponde, el gasto. La reversión de stock no puede dejar cantidades negativas.
+
+**Personal · RR. HH.** reúne cargo, fecha de ingreso, turno habitual, sueldo de referencia y acceso. Desmarca «Puede entrar» para registrar a alguien sin acceso. Al reactivarlo asigna una nueva contraseña. El sueldo no genera gastos ni pagos automáticos.
+
+En la demo elige **Probar la app de limpieza** para abrir la lista de tareas y **Volver a recepción** para regresar. Usa solo archivos ficticios pequeños porque el espacio de la pestaña es limitado.

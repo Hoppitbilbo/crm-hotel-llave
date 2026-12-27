@@ -104,6 +104,10 @@ const ROUTES: [string, string, Handler, Module?][] = [
   // análisis e gastos (solo admin)
   ["GET", "/analytics", analytics.dashboard],
   ["GET", "/analytics/export", analytics.exportData],
+  ["GET", "/expenses/:id/files", expenses.files],
+  ["POST", "/expenses/:id/files", expenses.attach],
+  ["GET", "/expense-files/:id", expenses.download],
+  ["POST", "/expense-files/:id/delete", expenses.removeFile],
   ["GET", "/expenses", expenses.list],
   ["POST", "/expenses", expenses.create],
   ["POST", "/expenses/:id/delete", expenses.remove],

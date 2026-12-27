@@ -26,6 +26,11 @@ const SECTIONS = {
 };
 let section = "hotel";
 
+export function showProviders() {
+  section = "proveedores";
+  location.hash = "configuracion";
+}
+
 export async function render(view) {
   view.innerHTML = `<h2 class="sec">Configuración</h2>
     <nav class="seg cfg-nav" aria-label="Secciones de configuración">${Object.entries(SECTIONS).map(([name, { label }]) =>

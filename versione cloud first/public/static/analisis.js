@@ -1,7 +1,7 @@
 // Análisis (solo administración): filtros, carga de datos y descargas. Se carga solo al abrir la pestaña:
 // la recepción no lo descarga. Cada gráfico tiene su tabla ("Ver tabla") con los mismos números.
 import { $, api, request, esc, fail, onClick, toast, todayISO } from "/static/common.js";
-import { addExpense, deleteExpense } from "/static/analisis/expenses.js";
+import { addExpense, deleteExpense, documents } from "/static/analisis/expenses.js";
 import { PRESETS } from "/static/analisis/periods.js";
 import { bindTips } from "/static/analisis/tooltip.js";
 import { drawAnalysis } from "/static/analisis/view.js";
@@ -39,6 +39,7 @@ export async function render(root) {
     "#anXlsx": (button) => download("format=xlsx", button),
     "#anCsvBtn": (button) => download(`format=csv&dataset=${encodeURIComponent($("#anCsv", root).value)}`, button),
     "#anGasto": () => addExpense(reload),
+    "[data-files]": ({ dataset }) => documents(+dataset.files, reload),
     "[data-del-exp]": ({ dataset }) => deleteExpense(+dataset.delExp, dataset.label, reload),
   });
   await load(root);

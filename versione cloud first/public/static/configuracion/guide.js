@@ -49,7 +49,7 @@ export function wizard({initial = false, save, first = 101, types = []} = {}) {
       <div role="alert"></div>
       <div class="wiz-controls">${n ? '<button type="button" data-back>Atrás</button>' : ""}
         <button class="wiz-primary" type="submit">${n===2 ? (initial ? "Abrir mi hotel" : "Guardar y abrir") : "Continuar →"}</button></div>
-      ${n===0 && initial ? '<button type="button" data-sample>Explorar un hotel de ejemplo</button><small>Usa datos ficticios. La prueba se guarda solo en esta pestaña.</small>' : ""}
+      ${n===0 && initial ? '<button type="button" data-sample>Explorar un hotel de ejemplo</button><a class="try-clean" href="/limpieza.html">Probar la app de limpieza →</a><small>Usa datos ficticios. La prueba se guarda solo en esta pestaña.</small>' : ""}
       ${!initial ? '<button type="button" data-close>Cancelar</button>' : n===0 ? `<div class="wiz-chat">¿Tienes dudas? ${contact}</div>` : ""}</form>`;
     const form = $("form", dialog);
     const error = $('[role="alert"]', form);
@@ -146,7 +146,7 @@ export function tour() {
       : "Abre una tarjeta para revisar el estado y las acciones disponibles."],
     ["caja", "[data-tab=caja]", "Controla tus cobros", "Revisa ingresos por efectivo, Yape, Plin o tarjeta. Al terminar el turno, cuenta el efectivo y cierra la caja."],
     ["analisis", "[data-tab=analisis]", "Descubre qué funciona", "Compara ingresos y ocupación por periodo. Si acabas de crear el hotel, registra un cobro para ver tus primeros resultados."],
-    ["configuracion", "[data-tab=configuracion]", "Ajusta tu hotel", "En Asistente puedes repetir este recorrido o agregar habitaciones. En Habitaciones y tarifas puedes editar precios y horarios."],
+    ["configuracion", "[data-tab=configuracion]", "Ajusta tu hotel", "En Asistente puedes repetir el recorrido. En Gastos e inventario registra compras y facturas. En Personal asigna turnos, roles y accesos."],
   ];
   let index = 0;
   const position = () => {

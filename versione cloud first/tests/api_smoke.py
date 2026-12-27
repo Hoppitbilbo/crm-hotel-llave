@@ -277,7 +277,7 @@ for sheet in ["Resumen", "Por día", "Pagos", "Ventas", "Turnos", "Gastos", "Ale
 assert ('name="Comprobantes"' in wb) == SUNAT
 assert sum(1 for n in z.namelist() if n.startswith("xl/charts/")) == 5
 ok(f"Excel: {len(body)} bytes, {wb.count('<sheet ')} hojas, 5 gráficos, XML válido")
-adm.call("POST", f"/api/expenses/{g['id']}/delete")
+adm.call("POST", f"/api/expenses/{g['id']}/delete", {"pin":"rosa1234"})
 assert any(a["action"] == "gasto_borrado" for a in adm.call("GET", "/api/audit")["audit"])
 ok("gasto borrado y anotado en el registro")
 print("TODO OK")

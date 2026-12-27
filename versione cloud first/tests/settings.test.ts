@@ -178,3 +178,55 @@ test("DNI: consulta autenticata, verifica del documento ed errori Decolecta", as
     await call("GET", path, undefined, status === 404 ? 404 : 502);
   }
 });
+
+test("acquisto, documenti e storno protetto senza scorte negative", async () => {
+  const {db,call} = await open();
+  const purchase = {category:"insumos",description:"Papel",amount_cents:4800,invoice:true,reference:"F001-123",
+    new_product:"Papel higiénico",quantity:24,new_provider:"Almacén",phone:"910816017"};
+  await call("POST","/expenses",{...purchase,quantity:-1},400);
+  assert.equal(db.val("SELECT count(*) FROM providers"),0);
+  const {id} = await call("POST","/expenses",purchase);
+  const path = "/expenses/" + id;
+  const stock = () => db.val("SELECT stock FROM products WHERE name='Papel higiénico'");
+  assert.equal(stock(),24);
+  const file = {filename:"factura.pdf",data:"data:application/pdf;base64,"+Buffer.from("%PDF-1.7\n%%EOF").toString("base64")};
+  await call("POST",path+"/files",{...file,data:"data:application/pdf;base64,QUJD"},400);
+  const a = await call("POST",path+"/files",file);
+  const b = await call("POST",path+"/files",file);
+  const row = (await call("GET","/expenses")).expenses[0];
+  assert.equal(row.provider,"Almacén");
+  assert.equal(row.file_count,2);
+  assert.equal(row.reference,"F001-123");
+  const remove = (fileId:number,pin:string,status=200) => call("POST","/expense-files/"+fileId+"/delete",{pin},status);
+  await call("POST",path+"/delete",{},403);
+  await call("POST",path+"/delete",{pin:"clave-larga"},409);
+  await remove(a.id,"incorrecta",403);
+  assert.equal((await call("GET",path+"/files")).files.length,2);
+  await remove(a.id,"clave-larga");
+  await remove(b.id,"clave-larga");
+  db.run("UPDATE products SET stock=23 WHERE name='Papel higiénico'");
+  await call("POST",path+"/delete",{pin:"clave-larga"},409);
+  assert.equal(stock(),23);
+  db.run("UPDATE products SET stock=24 WHERE name='Papel higiénico'");
+  await call("POST",path+"/delete",{pin:"clave-larga"});
+  assert.equal(stock(),0);
+});
+
+test("personale senza accesso, attivazione e permessi su documenti",async()=>{
+  const {call} = await open();
+  const employee = {name:"Eva Demo",position:"Supervisora",work_shift:"Mañana",hired_on:"2026-01-01",salary_cents:150000,role:"limpieza"};
+  const {id} = await call("POST","/users",{...employee,active:false});
+  const row = (await call("GET","/users")).users.find(u=>u.id===id);
+  assert.equal(row.active,false);
+  assert.equal(row.salary_cents,150000);
+  assert.equal(row.pass_hash,undefined);
+  const access = {...employee,id,username:"eva",active:true};
+  await call("POST","/users",access,400);
+  await call("POST","/users",{...access,password:"clave-eva"});
+  await call("POST","/login",{username:"eva",password:"clave-eva"});
+  await call("GET","/users",undefined,403);
+  await call("GET","/expense-files/1",undefined,403);
+  await call("GET","/expenses/1/files",undefined,403);
+  await call("POST","/expenses/1/files",{},403);
+  await call("POST","/expense-files/1/delete",{pin:"clave-larga"},403);
+});

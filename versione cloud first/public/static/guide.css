@@ -56,3 +56,9 @@ body:has(.tour-card[open],.hotel-wizard[open]) { overflow:hidden }
 @media print { .trial-bar { display:none } }
 .wiz-chat { margin-top:16px; font-size:14px; display:flex; align-items:center; gap:12px }
 .wiz-chat .trial-contact { padding:6px 12px }
+.trial-bar a:not(.trial-contact) { color:#fff; font-weight:700 }
+.hotel-wizard .try-clean { display:block; text-align:center; color:#165abc; padding:8px; font-weight:bold }
+@media (max-width:680px) {
+  .trial-bar { flex-wrap:wrap; justify-content:space-between }
+  .trial-bar .try-clean { order:4; flex-basis:100%; padding:4px 0; text-align:center }
+}

@@ -295,3 +295,35 @@ h4.sub, .lbl, .d-sec > label, .rail-heading, .cat { display: block; font-size: 1
 }
 
 .dni-status { display:block; font-size:13px; font-weight:400; line-height:1.35; color:#315d7b; }
+
+.purchase-tools,.doc-row,.expense-check { display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin:10px 0 }
+.purchase-tools input,.purchase-tools select { border:1px solid var(--rule-alert); padding:10px; color:inherit; border-radius:6px; background:white }
+#v-gastos .tv-wrap { overflow-x:auto }
+#v-gastos .tbl { min-width:490px }
+.expense-fields { padding:0; border:none; margin:0; min-width:0 }
+.modal .expense-check input { width:22px; min-height:0; height:22px }
+.doc-picker { border:1px solid var(--rule-top); border-radius:8px; margin:14px 0; min-width:0; padding:12px }
+.doc-picker label { margin:4px 0; cursor:pointer }
+.doc-picker p { font-size:13px; margin:6px 0 }
+.doc-row { border-bottom:1px solid var(--rule-top); padding-bottom:10px; font-size:14px }
+.doc-row span { overflow-wrap:anywhere; flex:1 1 140px }
+.doc-preview { width:100%; display:block }
+.modal [role=alert] { color:#ac3145 }
+.purchase-tools select { max-width:100% }
+@media(max-width:720px) {
+  #v-gastos .tbl,.staff-table .tbl,.expense-table .tbl { min-width:0; display:block }
+  :is(.expense-table,.stock-table,.staff-table) .tbl thead { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden }
+  :is(.expense-table,.stock-table,.staff-table) .tbl tbody { display:block }
+  :is(.expense-table,.stock-table,.staff-table) .tbl tr { display:flex; align-items:center; flex-wrap:wrap; gap:6px 12px; padding:12px 0; border-bottom:1px solid var(--rule-alert) }
+  :is(.expense-table,.stock-table,.staff-table) .tbl td { padding:0; border:0; overflow-wrap:anywhere }
+  :is(.expense-table,.stock-table,.staff-table) .tbl td:empty { display:none }
+  .expense-table td:nth-child(3),.stock-table td:first-child,.staff-table td:first-child { flex-basis:100%; font-size:16px }
+  .expense-table td:nth-child(4) { font-size:16px; font-weight:700 }
+  .expense-table td:nth-child(6) { margin-left:auto }
+  .stock-table td:nth-child(2)::before { content:"Stock: " }
+  .stock-table td:nth-child(3)::before { content:"Mínimo: " }
+  .stock-table td:nth-child(4)::before { content:"Compras: " }
+  .staff-table td:nth-child(2)::before { content:"Ingreso: " }
+  .staff-table td:nth-child(3)::before { content:"Turno: " }
+  .staff-table td:nth-child(5)::before { content:"Usuario: " }
+}

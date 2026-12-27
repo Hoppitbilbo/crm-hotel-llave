@@ -13,6 +13,11 @@ const html = (await readFile("public/recepcion.html", "utf8"))
   .replace("<body>", '<body class="showcase"><div id="starting" role="status">Preparando tu demo…</div>')
   .replace("/static/recepcion.js", "/demo.js");
 await writeFile(out + "/index.html", html);
+const cleaning = (await readFile("public/limpieza.html", "utf8"))
+  .replace("</head>", '<link rel="stylesheet" href="/static/guide.css"></head>')
+  .replace("<body>", '<body class="showcase"><div id="starting" role="status">Preparando limpieza…</div>')
+  .replace("/static/limpieza.js", "/demo.js");
+await writeFile(out + "/limpieza.html", cleaning);
 await build({
   entryPoints: ["showcase/main.js"], outfile: out + "/demo.js", bundle: true, minify: true,
   platform: "browser", format: "esm", external: ["/static/*"],

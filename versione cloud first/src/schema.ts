@@ -192,6 +192,19 @@ const MIGRATIONS = [
    CREATE INDEX ix_provider_payments_shift ON provider_payments(shift_id);
    CREATE INDEX ix_provider_payments_at ON provider_payments(created_at);
    CREATE INDEX ix_orders_payment ON orders(payment_id);`,
+  // v7 · compras, archivo de gastos y ficha laboral
+  `ALTER TABLE expenses ADD COLUMN provider_id INTEGER REFERENCES providers(id);
+   ALTER TABLE expenses ADD COLUMN product_id INTEGER REFERENCES products(id);
+   ALTER TABLE expenses ADD COLUMN quantity INTEGER CHECK(quantity > 0);
+   ALTER TABLE expenses ADD COLUMN reference TEXT;
+   CREATE TABLE expense_files(
+     id INTEGER PRIMARY KEY AUTOINCREMENT, expense_id INTEGER NOT NULL REFERENCES expenses(id) ON DELETE RESTRICT,
+     filename TEXT NOT NULL, mime TEXT NOT NULL, data BLOB NOT NULL, created_at TEXT NOT NULL, user_id INTEGER NOT NULL REFERENCES users(id));
+   CREATE INDEX ix_files_expense ON expense_files(expense_id);
+   ALTER TABLE users ADD COLUMN position TEXT;
+   ALTER TABLE users ADD COLUMN hired_on TEXT;
+   ALTER TABLE users ADD COLUMN work_shift TEXT;
+   ALTER TABLE users ADD COLUMN salary_cents INTEGER CHECK(salary_cents >= 0);`,
 ];
 
 export function migrate(db: Db) {

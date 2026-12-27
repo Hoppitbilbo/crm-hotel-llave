@@ -7,7 +7,7 @@ const row = (provider, dishes) => `<tr style="${provider.active ? "" : "opacity:
 
 export async function renderProviders(root) {
   const { providers, offers } = await api("GET", "/providers");
-  root.innerHTML = `<p class="muted">Guarda aquí a quién le compras. Luego, en Productos, pon qué platos vende cada uno y cuánto te cobra.</p>
+  root.innerHTML = `<p class="muted">Usa estos proveedores en Gastos e inventario. Para pedidos de comida, configura sus platos y precios en Productos y menú.</p>
     ${providers.length ? `<div class="panel"><table class="tbl"><thead><tr><th>Nombre</th><th>Teléfono</th><th>Platos</th><th>Estado</th><th></th></tr></thead><tbody>
       ${providers.map((provider) => row(provider, offers.filter((offer) => offer.provider_id === provider.id).length)).join("")}</tbody></table></div>` : ""}
     <button type="button" class="dbtn go" id="newProvider" style="margin-top:12px">+ Proveedor</button>`;
