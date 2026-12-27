@@ -2,7 +2,7 @@ import { bindPicker, documents, picker } from "/static/analisis/documents.js";
 import { loadProducts, refresh } from "/static/recepcion/state.js";
 export { documents };
 // Gastos del periodo: tabla, alta y borrado.
-import { $, api, askAdminPin, esc, modal, money, onClick, toCents, toast, todayISO } from "/static/common.js";
+import { $, api, askAdminPin, dayTime, esc, modal, money, onClick, toCents, toast, todayISO } from "/static/common.js";
 
 export const CATEGORY_LABEL = { insumos: "Insumos", lavanderia: "Lavandería", servicios: "Luz, agua, internet", personal: "Personal y sueldos", mantenimiento: "Mantenimiento", alquiler: "Alquiler", impuestos: "Impuestos y tasas", otros: "Otros" };
 
@@ -105,10 +105,17 @@ let to = todayISO();
 let supplier = "";
 export async function renderExpenses() {
   const view = $("#v-gastos");
-  const [{expenses:all},{products},{providers}] = await Promise.all([
-    api("GET",`/expenses?from=${from}&to=${to}`),api("GET","/products"),api("GET","/providers")
+  const [{expenses:all},{products,counts},{providers}] = await Promise.all([
+    api("GET",`/expenses?from=${from}&to=${to}`),api("GET",`/inventory?from=${from}&to=${to}`),api("GET","/providers")
   ]);
   const expenses = supplier ? all.filter(e=>e.provider_id===+supplier) : all;
+  const discrepancies = new Map();
+  for (const c of counts) {
+    const total = discrepancies.get(c.product_id) ?? {missing:0, extra:0};
+    total.missing += Math.max(c.expected-c.counted,0);
+    total.extra += Math.max(c.counted-c.expected,0);
+    discrepancies.set(c.product_id,total);
+  }
   const costs = new Map();
   for (const row of expenses) {
     if (row.product_id == null) continue;
@@ -120,16 +127,35 @@ export async function renderExpenses() {
   view.innerHTML = `<h2 class="sec">Gastos e inventario</h2>
     <div class="purchase-tools"><button class="dbtn go" data-add-exp>+ Registrar gasto</button>
       <button class="dbtn" data-providers>Proveedores</button>
+      <button class="dbtn" data-period="day">Hoy</button><button class="dbtn" data-period="month">Este mes</button>
       <label>Desde <input type="date" value="${from}" data-from></label><label>Hasta <input type="date" value="${to}" data-to></label>
       <select aria-label="Filtrar por proveedor" data-provider><option value="">Todos los proveedores</option>${options(providers)}</select>
       <button class="dbtn" data-range>Ver</button><b>Total · ${money(expenses.reduce((s,e)=>s+e.amount_cents,0))}</b></div>
     <div class="panel">${expensesTable(expenses)}</div>
-    <h3>Inventario actual</h3><div class="panel tv-wrap stock-table"><table class="tbl"><thead><tr><th>Producto</th><th>Stock</th><th>Mínimo</th><th>Compras del periodo</th><th></th></tr></thead>
-    <tbody>${tracked(products).map(p=>`<tr><td>${esc(p.name)}</td><td>${p.stock} ${p.stock<=p.min_stock?"· Reponer":""}</td>
-    <td>${p.min_stock}</td><td>${costs.has(p.id) ? costs.get(p.id).qty + " uds. · " + money(costs.get(p.id).cents) : "—"}</td><td><button class="dbtn" data-buy="${p.id}">Comprar</button></td></tr>`).join("")}</tbody></table></div>`;
+    <h3>Inventario · stock esperado ahora</h3>
+    <p>Compras, ventas y limpieza del periodo en unidades. El proveedor solo filtra gastos y compras. El conteo actualiza el stock de hoy.</p>
+    <div class="panel tv-wrap stock-table"><table class="tbl"><thead><tr><th>Producto</th><th>Esperado</th><th>Mínimo</th><th>Compras</th><th>Ventas</th><th>Limpieza</th><th>Faltantes / sobrantes</th><th></th></tr></thead>
+    <tbody>${products.filter(p=>p.active || p.qty || p.internal_qty || discrepancies.has(p.id) || costs.has(p.id)).map(p=>`<tr>
+    <td>${esc(p.name)}${p.active ? "" : " (inactivo)"}</td><td>${p.stock} ${p.stock<=p.min_stock?"· Reponer":""}</td>
+    <td>${p.min_stock}</td><td>${costs.has(p.id) ? costs.get(p.id).qty + " uds. · " + money(costs.get(p.id).cents) : "—"}</td>
+    <td>${p.qty}</td><td>${p.internal_qty}</td>
+    <td>${discrepancies.has(p.id) ? discrepancies.get(p.id).missing + " / " + discrepancies.get(p.id).extra : "Sin conteo"}</td><td>${p.active ? `<button class="dbtn" data-buy="${p.id}">Comprar</button>
+    <button class="dbtn" data-count="${p.id}">Contar</button>` : ""}</td></tr>`).join("")}</tbody></table></div>
+    <h3>Conteos del periodo</h3>
+    ${counts.length ? `<div class="panel tv-wrap count-table"><table class="tbl"><thead><tr><th>Fecha</th><th>Producto</th><th>Esperado</th><th>Físico</th><th>Diferencia</th><th>Responsable</th><th>Nota</th></tr></thead>
+    <tbody>${counts.map(c=>`<tr><td>${dayTime(c.created_at)}</td><td>${esc(c.product)}</td><td>${c.expected}</td><td>${c.counted}</td>
+    <td><b>${difference(c.counted-c.expected)}</b></td><td>${esc(c.by)}</td><td>${esc(c.note || "")}</td></tr>`).join("")}</tbody></table></div>`
+    : "<p>Sin conteos en este periodo. Usa «Contar» al cierre para detectar faltantes o sobrantes.</p>"}`;
   $("[data-provider]",view).value = supplier;
   onClick(view,{
     "[data-providers]": async () => (await import("/static/configuracion.js")).showProviders(),
+    "[data-count]":b=>countStock(products.find(p=>p.id===+b.dataset.count)),
+    "[data-period]":b=>{
+      to = todayISO();
+      from = b.dataset.period === "day" ? to : to.slice(0,8)+"01";
+      supplier = $("[data-provider]",view).value;
+      return renderExpenses();
+    },
     "[data-range]":()=>{
       const start=$("[data-from]",view).value,end=$("[data-to]",view).value;
       if (!start || !end || start>end) throw Error("Revisa el periodo");
@@ -140,4 +166,40 @@ export async function renderExpenses() {
     "[data-files]":b=>documents(+b.dataset.files,renderExpenses),
     "[data-del-exp]":b=>deleteExpense(+b.dataset.delExp,b.dataset.label,renderExpenses),
   });
+}
+
+const difference = delta => delta < 0 ? "Faltante: " + (-delta) : delta > 0 ? "Sobrante: " + delta : "Coincide";
+
+function countStock(product) {
+  const {el,close} = modal(`<h3>Conteo físico · ${esc(product.name)}</h3><form>
+    <p>Stock esperado ahora: ${product.stock}. La cantidad contada será el nuevo stock. El registro quedará en el historial.</p>
+    <label class="field"><span>Unidades contadas</span><input name="counted" type="number" inputmode="numeric" min="0" max="1000000000" required></label>
+    <output aria-live="polite"></output>
+    <label class="field"><span>Nota (opcional)</span><input name="note" maxlength="200"></label>
+    <p role="alert"></p><div class="actions"><button type="button" class="btn ghost" data-close>Cancelar</button>
+    <button class="btn go" type="submit">Guardar conteo</button></div></form>`);
+  const form = $("form",el), {counted,note} = form.elements;
+  counted.oninput = () => {
+    $("output",el).textContent = counted.validity.valid ? difference(+counted.value-product.stock) : "";
+  };
+  form.onsubmit = async event => {
+    event.preventDefault();
+    const button = $("[type=submit]",el);
+    if (button.disabled) return;
+    button.disabled = true;
+    try {
+      await api("POST",`/products/${product.id}/count`,{expected:product.stock,counted:+counted.value,note:note.value});
+    } catch(e) {
+      $("[role=alert]",el).textContent = e.message;
+      button.disabled = false;
+      return;
+    }
+    close();
+    toast("Conteo guardado");
+    try {
+      await loadProducts();
+      await refresh();
+      await renderExpenses();
+    } catch(e) { toast(e.message,true); }
+  };
 }

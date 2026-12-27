@@ -275,3 +275,9 @@ En **Gastos e inventario → Registrar gasto** selecciona un proveedor o registr
 **Personal · RR. HH.** reúne cargo, fecha de ingreso, turno habitual, sueldo de referencia y acceso. Desmarca «Puede entrar» para registrar a alguien sin acceso. Al reactivarlo asigna una nueva contraseña. El sueldo no genera gastos ni pagos automáticos.
 
 En la demo elige **Probar la app de limpieza** para abrir la lista de tareas y **Volver a recepción** para regresar. Usa solo archivos ficticios pequeños porque el espacio de la pestaña es limitado.
+
+### Conteos y comprobantes de prueba
+
+En **Gastos e inventario**, elige **Hoy**, **Este mes** o un intervalo. Las ventas, el consumo registrado en limpieza y las diferencias son del periodo elegido. El stock esperado es el actual. Al cierre usa **Contar** por producto. Si esperabas 23 rollos y cuentas 21, se registran dos faltantes y el siguiente conteo parte de 21. Los sobrantes se muestran por separado. Revisa los movimientos antes de atribuir una causa.
+
+En la demo pública, abre **Comprobantes → Ver → Imprimir / Guardar PDF** después de cobrar o explora el hotel de ejemplo. Los documentos son simulados y solo se guardan en la pestaña de prueba. Para conservar una copia, selecciona Guardar como PDF en el diálogo de impresión.

@@ -183,9 +183,12 @@ function saveAnswers(db: Db, cleaningId: number, items: ChecklistItem[], answers
 function consumeAmenities(db: Db, used: Report["used"], userId: number) {
   for (const { product_id, qty } of used) {
     if (qty < 1) continue;
-    const isAmenity = db.val<number | null>("SELECT id FROM products WHERE id=? AND amenity=1", product_id) != null;
-    if (!isAmenity) continue;
-    db.run("UPDATE products SET stock=MAX(COALESCE(stock,0)-?,0) WHERE id=?", qty, product_id);
+    const item = db.one<{ name: string; stock: number | null }>("SELECT name,stock FROM products WHERE id=? AND amenity=1", product_id);
+    if (!item) throw bad("Insumo no válido");
+    if (item.stock != null) {
+      if (qty > item.stock) throw conflict(`Solo quedan ${item.stock} de ${item.name}. Revisa el consumo o registra la entrada pendiente.`);
+      db.run("UPDATE products SET stock=stock-? WHERE id=?", qty, product_id);
+    }
     db.run("INSERT INTO sales(product_id,qty,unit_cents,mode,created_at,user_id) VALUES(?,?,0,'interno',?,?)", product_id, qty, nowS(), userId);
   }
 }

@@ -6,16 +6,21 @@ const LIST_LIMIT = 200;
 const KIND_LABEL = { boleta: "Boleta", factura: "Factura", nota_credito: "Nota de crédito" };
 const TICKET_TITLE = { boleta: "BOLETA DE VENTA ELECTRÓNICA", factura: "FACTURA ELECTRÓNICA", nota_credito: "NOTA DE CRÉDITO ELECTRÓNICA" };
 
-export async function renderReceipts() {
-  const { receipts, health } = await api("GET", `/receipts?limit=${LIST_LIMIT}`);
+export async function renderReceipts(before = "") {
+  const { receipts, health } = await api("GET", `/receipts?limit=${LIST_LIMIT + 1}${before ? "&before=" + before : ""}`);
   const view = $("#v-comprobantes");
   view.innerHTML = `<h2 class="sec">Comprobantes · SUNAT</h2>
     ${hasSunat() && health.simulated ? '<div class="note-box bad">Envío simulado: «aceptado» no significa que SUNAT lo recibió.</div>' : ""}
     ${healthCards(health)}
+    ${!receipts.length ? '<p>Los comprobantes aparecen al registrar un cobro con el módulo activo.</p>' : ""}
+    ${before ? '<button class="dbtn" data-latest>Volver a los más recientes</button>' : ""}
     <div class="panel" style="margin-top:16px;overflow-x:auto"><table class="tbl"><thead><tr><th>Número</th><th>Tipo</th><th>Fecha</th><th>Cliente</th><th class="r">IGV</th><th class="r">Total</th><th>Estado</th><th></th></tr></thead><tbody>
-      ${receipts.map(receiptRow).join("")}
-    </tbody></table></div>`;
+      ${receipts.slice(0, LIST_LIMIT).map(receiptRow).join("")}
+    </tbody></table></div>
+    ${receipts.length > LIST_LIMIT ? '<button class="dbtn" data-older>Ver anteriores</button>' : ""}`;
   onClick(view, {
+    "[data-latest]": () => renderReceipts(),
+    "[data-older]": () => renderReceipts(receipts[LIST_LIMIT-1].id),
     "[data-view]": (button) => showReceipt(+button.dataset.view),
     "[data-void]": (button) => voidReceipt(+button.dataset.void),
     "#psetoggle": async () => {
@@ -34,27 +39,27 @@ const healthCards = (health) => `<div class="kpis">
       <div class="kpi ${health.at_risk ? "bad" : ""}"><span>En riesgo de plazo</span><b>${health.at_risk}</b><small>boletas ${health.plazo_boleta_dias} d · facturas ${health.plazo_factura_dias} d</small></div>
     </div>`;
 
-const receiptRow = (receipt) => `<tr><td class="mono">${esc(receipt.code)}</td><td>${KIND_LABEL[receipt.kind]}</td><td>${dayTime(receipt.created_at)}</td>
+const receiptRow = (receipt) => `<tr><td class="mono" style="white-space:nowrap"><button class="dbtn" data-view="${receipt.id}">Ver</button> ${esc(receipt.code)}</td><td>${KIND_LABEL[receipt.kind]}</td><td>${dayTime(receipt.created_at)}</td>
         <td>${esc(receipt.customer_name || receipt.customer_doc || "Cliente varios")}</td><td class="r mono">${money(receipt.igv_cents)}</td><td class="r mono">${money(receipt.total_cents)}</td>
         <td><span class="st-chip ${receipt.voided ? "anulado" : receipt.status}">${receipt.voided ? "anulado" : receipt.status}</span>${receipt.at_risk ? ' <span class="st-chip rechazado">plazo</span>' : ""}</td>
-        <td class="r" style="white-space:nowrap"><button class="dbtn" data-view="${receipt.id}">Ver</button> ${hasSunat() && receipt.kind !== "nota_credito" && !receipt.voided ? `<button class="dbtn warn" data-void="${receipt.id}">Anular</button>` : ""}</td></tr>`;
+        <td class="r" style="white-space:nowrap">${hasSunat() && receipt.kind !== "nota_credito" && !receipt.voided ? `<button class="dbtn warn" data-void="${receipt.id}">Anular</button>` : ""}</td></tr>`;
 
 // ---------- ticket ----------
-function ticketHtml({ receipt, emitter }) {
-  return `<div class="ticket">${state.me.logo ? `<img class="ticket-logo" src="${esc(state.me.logo)}" alt="">` : ""}<h6>${esc(emitter.razon_social)}</h6><div class="c">${esc(emitter.nombre_comercial || "")}<br>RUC ${esc(emitter.ruc)}</div><hr>
+function ticketHtml({ receipt, emitter, simulated }) {
+  return `<div class="ticket">${simulated ? '<div class="c"><b>DEMO · SIN VALIDEZ FISCAL</b></div><hr>' : ""}${state.me.logo ? `<img class="ticket-logo" src="${esc(state.me.logo)}" alt="">` : ""}<h6>${esc(emitter.razon_social)}</h6><div class="c">${esc(emitter.nombre_comercial || "")}<br>RUC ${esc(emitter.ruc)}</div><hr>
     <div class="c"><b>${TICKET_TITLE[receipt.kind]}</b><br>${esc(receipt.code)}</div><hr>
     Fecha: ${dayTime(receipt.created_at)}<br>${receipt.customer_doc ? `${esc(receipt.customer_doc_type)}: ${esc(receipt.customer_doc)}<br>` : ""}${receipt.customer_name ? `Cliente: ${esc(receipt.customer_name)}<br>` : ""}
     ${receipt.reason ? `Motivo: ${esc(receipt.reason)}<br>` : ""}<hr>
     <table>${receipt.lines.map((line) => `<tr><td>${line.qty} ${esc(line.desc)}</td><td>${money(line.total_cents)}</td></tr>`).join("")}</table><hr>
     <table><tr><td>Op. gravada</td><td>${money(receipt.taxable_cents)}</td></tr>${receipt.exonerated_cents ? `<tr><td>Op. exonerada</td><td>${money(receipt.exonerated_cents)}</td></tr>` : ""}
     <tr><td>IGV 18%</td><td>${money(receipt.igv_cents)}</td></tr><tr><td><b>TOTAL</b></td><td><b>${money(receipt.total_cents)}</b></td></tr></table><hr>
-    <div class="c">Estado SUNAT: ${esc(receipt.status)}${receipt.provider_ref ? `<br>${esc(receipt.provider_ref)}` : ""}<br>Representación impresa del comprobante electrónico</div></div>`;
+    <div class="c">Estado ${simulated ? "simulado" : "SUNAT"}: ${esc(receipt.status)}${receipt.provider_ref ? `<br>${esc(receipt.provider_ref)}` : ""}<br>${simulated ? "No enviado a SUNAT" : "Representación impresa del comprobante electrónico"}</div></div>`;
 }
 
 async function showReceipt(id) {
   const ticket = ticketHtml(await api("GET", `/receipts/${id}`));
   const { el } = modal(`<div style="display:grid;place-items:center;background:#fff;padding:12px;border-radius:8px">${ticket}</div>
-      <div class="actions"><button class="btn ghost" data-close>Cerrar</button><button class="btn dark" id="pr">Imprimir</button></div>`);
+      <div class="actions"><button class="btn ghost" data-close>Cerrar</button><button class="btn dark" id="pr">Imprimir / Guardar PDF</button></div>`);
   onClick(el, { "#pr": () => print(ticket) });
 }
 

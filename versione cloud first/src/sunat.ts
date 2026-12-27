@@ -143,7 +143,8 @@ export function list(c: Ctx) {
   const receipts = db.all<ReceiptRow>(
     `SELECT id,kind,series,number,customer_doc,customer_name,total_cents,igv_cents,status,provider_ref,provider_msg,
             voided,created_at,sent_at,ref_receipt_id
-     FROM receipts WHERE (?1 IS NULL OR status=?1) ORDER BY id DESC LIMIT ?2`, c.query.get("status"), queryLimit(c.query, 100, 500),
+     FROM receipts WHERE (?1 IS NULL OR status=?1) AND (?2 IS NULL OR id<?2) ORDER BY id DESC LIMIT ?3`,
+    c.query.get("status"), c.query.get("before"), queryLimit(c.query, 100, 500),
   ).map(({ series, number, voided, ...receipt }) => {
     const deadline = parseTs(receipt.created_at) + (series.startsWith("F") ? days.factura : days.boleta) * DAY;
     return {
@@ -194,6 +195,7 @@ export function detail(c: Ctx) {
   const { series, number, lines_json, voided, emitter_json, ...receipt } = row;
   return {
     receipt: { ...receipt, code: code(series, number), lines: parseLines(lines_json), voided: voided === 1 },
+    simulated: PSE_IS_SIMULATED,
     emitter: emitter_json ? JSON.parse(emitter_json) : currentEmitter(db),
   };
 }

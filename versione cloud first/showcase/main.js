@@ -1,3 +1,4 @@
+import { EXAMPLE_RUC } from "../src/seed.ts";
 import { setRoomState } from "../src/room-state.ts";
 import { Hotel } from "../src/hotel.ts";
 import { setting, setSetting } from "../src/sql.ts";
@@ -18,9 +19,18 @@ async function start(saved, sample = false) {
   const store = await openDatabase(saved?.snapshot);
   const { db } = store;
   const key = saved?.key ?? Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("hex");
-  const hotel = new Hotel(db, { LLAVE_KEY: key, LLAVE_DEMO: sample ? "1" : "0",
-    LLAVE_ADMIN_USER: "rosa", LLAVE_ADMIN_PASSWORD: "rosa1234", LLAVE_SUNAT: "0" });
+  const env = { LLAVE_KEY: key, LLAVE_DEMO: "1", LLAVE_SUNAT: "1",
+    LLAVE_ADMIN_USER: "rosa", LLAVE_ADMIN_PASSWORD: "rosa1234" };
+  // El asistente necesita una instalación vacía. Ambas variantes operan en modo demo.
+  if (!saved && !sample) await new Hotel(db, { ...env, LLAVE_DEMO: "0" }).init();
+  const hotel = new Hotel(db, env);
   await hotel.init();
+  if (!setting(db, "showcase_receipts")) db.tx(() => {
+    if (!setting(db, "ruc")) setSetting(db, "ruc", EXAMPLE_RUC);
+    if (!setting(db, "razon_social")) setSetting(db, "razon_social", "INVERSIONES DEMO S.A.C.");
+    setSetting(db, "modulo_sunat", "1");
+    setSetting(db, "showcase_receipts", "1");
+  });
   let cookie = saved?.cookie;
   let running = !!saved;
   function persist() {
@@ -49,6 +59,7 @@ async function start(saved, sample = false) {
     if (result.status === 401) sessionStorage.removeItem(storage);
     if (result.ok && req.method === "POST") {
       if (url.pathname === "/api/login") cookie = "llave_s=" + db.val("SELECT token FROM sessions ORDER BY rowid DESC LIMIT 1");
+      hotel.tickPse();
       if (running) persist();
     }
     if (result.ok && ["/api/me", "/api/settings/logo", "/api/settings"].includes(url.pathname)) {
@@ -85,7 +96,7 @@ async function start(saved, sample = false) {
       db.tx(() => {
         db.exec("DELETE FROM rooms; DELETE FROM tariffs; DELETE FROM room_types;");
         seedMenu(db);
-        for (const field of ["ruc", "razon_social", "sede_nombre"]) setSetting(db, field, "");
+        setSetting(db, "sede_nombre", "");
       });
       await api("POST", "/cash/open", { opening_cents: 0 });
     }

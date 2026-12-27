@@ -63,6 +63,8 @@ const ROUTES: [string, string, Handler, Module?][] = [
   ["GET", "/cash", cash.current],
   ["POST", "/cash/open", cash.open],
   ["POST", "/cash/close", cash.close],
+  ["GET", "/inventory", pos.inventory],
+  ["POST", "/products/:id/count", pos.countStock],
   ["GET", "/products", pos.list],
   ["POST", "/products", pos.upsert],
   ["POST", "/products/:id/stock", pos.adjustStock],

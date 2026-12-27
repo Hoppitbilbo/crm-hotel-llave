@@ -205,6 +205,12 @@ const MIGRATIONS = [
    ALTER TABLE users ADD COLUMN hired_on TEXT;
    ALTER TABLE users ADD COLUMN work_shift TEXT;
    ALTER TABLE users ADD COLUMN salary_cents INTEGER CHECK(salary_cents >= 0);`,
+  // v8 · conteos físicos
+  `CREATE TABLE stock_counts(
+     id INTEGER PRIMARY KEY, product_id INTEGER NOT NULL REFERENCES products(id),
+     product TEXT NOT NULL, expected INTEGER NOT NULL, counted INTEGER NOT NULL CHECK(counted >= 0),
+     note TEXT, created_at TEXT NOT NULL, user_id INTEGER NOT NULL REFERENCES users(id));
+   CREATE INDEX ix_stock_counts_at ON stock_counts(created_at);`,
 ];
 
 export function migrate(db: Db) {

@@ -127,9 +127,9 @@ const tariffPerformance = (db: Db, r: Range) =>
      FROM stays s JOIN tariffs t ON t.id=s.tariff_id JOIN room_types ty ON ty.id=t.type_id
      WHERE s.started_at>=? AND s.started_at<? GROUP BY t.type_id, t.name ORDER BY revenue_cents DESC`, r.start, r.end);
 
-const productPerformance = (db: Db, r: Range) =>
-  db.all<{ name: string; category: string; price_cents: number; stock: number | null; min_stock: number; active: number; amenity: number; qty: number; revenue_cents: number; internal_qty: number }>(
-    `SELECT p.name, p.category, p.price_cents, p.stock, p.min_stock, p.active, p.amenity,
+export const productPerformance = (db: Db, r: Range) =>
+  db.all<{ id: number; name: string; category: string; price_cents: number; stock: number | null; min_stock: number; active: number; amenity: number; qty: number; revenue_cents: number; internal_qty: number }>(
+    `SELECT p.id, p.name, p.category, p.price_cents, p.stock, p.min_stock, p.active, p.amenity,
        COALESCE(SUM(CASE WHEN s.mode IN ('cargo','directa') THEN s.qty END),0) AS qty,
        COALESCE(SUM(CASE WHEN s.mode IN ('cargo','directa') THEN s.qty*s.unit_cents END),0) AS revenue_cents,
        COALESCE(SUM(CASE WHEN s.mode='interno' THEN s.qty END),0) AS internal_qty

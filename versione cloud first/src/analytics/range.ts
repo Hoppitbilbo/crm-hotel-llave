@@ -14,11 +14,15 @@ export const makeRange = (from: string, to: string): Range => ({
   from, to, days: Math.round((Date.parse(to) - Date.parse(from)) / DAY) + 1, start: dayRange(from)[0], end: dayRange(to)[1],
 });
 
-export function parseRange(query: URLSearchParams): Range {
+export function calendarRange(query: URLSearchParams): Range {
   const to = query.get("to") ?? todayPe();
   const from = query.get("from") ?? addDays(to, 1 - DEFAULT_DAYS);
   if (!isDate(from) || !isDate(to) || from > to) throw bad("Rango de fechas no válido");
-  const range = makeRange(from, to);
+  return makeRange(from, to);
+}
+
+export function parseRange(query: URLSearchParams): Range {
+  const range = calendarRange(query);
   if (range.days > MAX_DAYS) throw bad(`Máximo ${MAX_DAYS} días por consulta`);
   return range;
 }

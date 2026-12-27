@@ -265,3 +265,9 @@ In **Gastos e inventario → Registrar gasto** scegli un fornitore o inseriscine
 **Personal · RR. HH.** gestisce mansione, ingresso, turno abituale, stipendio indicativo e accesso. Disattiva «Puede entrar» per registrare chi non ha un account operativo. Per riattivarlo assegna una password nuova. Lo stipendio non genera pagamenti o spese automatiche.
 
 Nella demo usa **Probar la app de limpieza** per aprire la checklist e **Volver a recepción** per tornare. Usa solo documenti fittizi piccoli perché lo spazio della scheda è limitato.
+
+### Conteggi e ricevute di prova
+
+In **Gastos e inventario** scegli **Hoy**, **Este mes** o un intervallo. Vendite, consumi registrati in pulizia e differenze si riferiscono al periodo scelto. Lo stock previsto è aggiornato al momento della consultazione. A fine turno usa **Contar** per prodotto. Se trovi 21 rotoli su 23 previsti, il sistema registra 2 mancanti e riparte da 21. Le eccedenze restano separate. Controlla i movimenti prima di attribuire una causa.
+
+Nella demo pubblica apri **Comprobantes → Ver → Imprimir / Guardar PDF** dopo un incasso oppure esplora l’hotel di esempio. Le ricevute simulate rimangono nella scheda di prova. Per conservarle scegli Salva come PDF nella finestra di stampa.

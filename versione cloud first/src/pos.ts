@@ -1,5 +1,7 @@
 // Prodotti, scorte e vendita diretta. Niente frigobar: tutto passa dalla cassa.
 
+import { productPerformance } from "./analytics/metrics.ts";
+import { calendarRange } from "./analytics/range.ts";
 import { externalRef, recordPayment } from "./billing.ts";
 import { requireOpenShift, validMethod } from "./cash.ts";
 import { type Ctx, requireRole } from "./ctx.ts";
@@ -55,13 +57,45 @@ export function upsert(c: Ctx) {
       productId = db.insert("INSERT INTO products(name,category,price_cents,stock,min_stock,igv,amenity,active,details,room_service) VALUES(?,?,?,?,?,?,?,?,?,?)",
         name, category, price, stock, minStock, igv, amenity, active, details, roomService);
     } else {
-      // le scorte cambiano solo con adjustStock, che chiede un motivo
+      // La modifica del catalogo non deve sovrascrivere le scorte.
       db.run("UPDATE products SET name=?,category=?,price_cents=?,min_stock=?,igv=?,amenity=?,active=?,details=?,room_service=? WHERE id=?",
         name, category, price, minStock, igv, amenity, active, details, roomService, productId);
     }
     if (offers) saveOffers(db, productId, offers);
     audit(db, c.user.id, "producto", null, `${name} · ${soles(price)}`);
     return { id: productId };
+  });
+}
+
+export function inventory(c: Ctx) {
+  requireRole(c.user, "admin");
+  const range = calendarRange(c.query);
+  const products = productPerformance(c.db, range).filter(p => p.stock != null);
+  const counts = c.db.all(
+    `SELECT s.product_id, s.product, s.created_at, s.expected, s.counted, s.note, u.name AS by
+     FROM stock_counts s JOIN users u ON u.id=s.user_id
+     WHERE s.created_at>=? AND s.created_at<? ORDER BY s.created_at DESC, s.id DESC`, range.start, range.end);
+  return { products, counts };
+}
+
+export function countStock(c: Ctx) {
+  requireRole(c.user, "admin");
+  const counted = int(c.body.counted);
+  const expected = int(c.body.expected);
+  const note = clean(c.body.note);
+  if (counted < 0 || counted > 1000000000 || (note && note.length > 200)) throw bad("Revisa la cantidad y la nota");
+  return c.tx(() => {
+    const { db } = c;
+    const id = c.params[0];
+    const item = db.one<{ name: string; stock: number | null }>(
+      "SELECT name,stock FROM products WHERE id=? AND active=1", id);
+    if (item?.stock == null) throw bad("Producto sin control de stock o inactivo");
+    if (item.stock !== expected) throw conflict("El stock cambió. Cierra y actualiza el inventario antes de contar otra vez.");
+    db.run(`INSERT INTO stock_counts(product_id,product,expected,counted,note,created_at,user_id)
+            VALUES(?,?,?,?,?,?,?)`, id, item.name, item.stock, counted, note, nowS(), c.user.id);
+    db.run("UPDATE products SET stock=? WHERE id=?", counted, id);
+    audit(db, c.user.id, "conteo", null, `${item.name} · ${item.stock} → ${counted}`);
+    return { stock: counted };
   });
 }
 

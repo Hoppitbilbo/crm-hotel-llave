@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { Hotel } from "../src/hotel.ts";
 import { Db, setSetting } from "../src/sql.ts";
+import { todayPe, addDays } from "../src/time.ts";
 import { emit } from "../src/sunat.ts";
 
 const RUC = "20100070970";
@@ -229,4 +230,28 @@ test("personale senza accesso, attivazione e permessi su documenti",async()=>{
   await call("GET","/expenses/1/files",undefined,403);
   await call("POST","/expenses/1/files",{},403);
   await call("POST","/expense-files/1/delete",{pin:"clave-larga"},403);
+});
+
+test("conteggio fisico, rettifica unica, storico in ora peruviana e accesso admin", async () => {
+  const {call,db} = await open();
+  const {id} = await call("POST","/products",{name:"Rollos", category:"insumo", price_cents:0,
+    stock:23,min_stock:2,amenity:true,igv:"gravado"});
+  const path = `/products/${id}/count`;
+  for (const counted of [-1, 1.5, null]) await call("POST",path,{expected:23,counted},400);
+  await call("POST",path,{expected:23,counted:21,note:"Cierre"});
+  await call("POST",path,{expected:23,counted:20},409);
+  await call("POST",path,{expected:21,counted:21});
+  await call("POST",path,{expected:21,counted:22});
+  const day = todayPe();
+  const {products,counts} = await call("GET",`/inventory?from=${day}&to=${day}`);
+  assert.equal(products.find(p=>p.id===id).stock,22);
+  assert.deepEqual(counts.map(c=>c.counted-c.expected),[1,0,-2]);
+  assert.equal(counts[2].note,"Cierre");
+  assert.equal(db.val("SELECT COUNT(*) FROM expenses"),0);
+  const yesterday = addDays(day,-1);
+  assert.deepEqual((await call("GET",`/inventory?from=${yesterday}&to=${yesterday}`)).counts,[]);
+  await call("POST","/users",{name:"Rita",username:"rita",role:"recepcion",password:"clave-rita"});
+  await call("POST","/login",{username:"rita",password:"clave-rita"});
+  await call("GET","/inventory",undefined,403);
+  await call("POST",path,{expected:22,counted:0},403);
 });
