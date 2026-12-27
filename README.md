@@ -35,12 +35,14 @@ Ingresos, gastos, resultado, ocupación, ticket medio e IGV, comparados con el p
 
 ## Módulos opcionales
 
-Se eligen al instalar, con dos interruptores en el archivo `.env`:
+Dos interruptores en la pestaña **Configuración**, donde también se cambian logo, nombre, RUC, habitaciones, tarifas y productos. El archivo `.env` da solo el valor inicial.
 
 | | Activado | Desactivado |
 |---|---|---|
 | `LLAVE_SUNAT` | Emite boleta o factura y la envía al PSE | Solo registra el cobro; campo opcional para el número del comprobante hecho aparte |
 | `LLAVE_RENIEC` | El nombre se completa solo con el DNI | El nombre se escribe a mano |
+
+**El envío a SUNAT todavía es simulado:** hasta conectar un PSE real, SUNAT no se puede activar en un hotel nuevo.
 
 ## Tecnología
 

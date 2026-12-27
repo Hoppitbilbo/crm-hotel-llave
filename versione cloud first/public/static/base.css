@@ -124,6 +124,9 @@ input, select, textarea { font-size: max(16px, 1em); } /* iOS no hace zoom */
 .menu button:active { background: rgba(22, 90, 188, .08); }
 .menu button svg { width: 16px; height: 16px; }
 
+/* logo del hotel (cabeceras y página de ingreso) */
+.brand-logo { display: block; max-width: 160px; max-height: 40px; object-fit: contain; }
+
 /* ---------- aviso flotante ---------- */
 .toast-wrap { position: fixed; left: 50%; bottom: calc(22px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: grid; gap: 8px; z-index: 90; width: min(480px, 92vw); }
 .toast { background: var(--card-bg); color: #fff; border: 1px solid var(--rule-card); padding: 14px 16px; border-radius: 6px;

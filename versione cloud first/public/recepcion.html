@@ -11,12 +11,28 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="stylesheet" href="/static/base.css">
 <link rel="stylesheet" href="/static/recepcion.css">
+<!-- módulos que importa recepcion.js: se piden todos a la vez, no en cascada -->
+<link rel="modulepreload" href="/static/common.js">
+<link rel="modulepreload" href="/static/recepcion/audit.js">
+<link rel="modulepreload" href="/static/recepcion/board.js">
+<link rel="modulepreload" href="/static/recepcion/caja.js">
+<link rel="modulepreload" href="/static/recepcion/clock.js">
+<link rel="modulepreload" href="/static/recepcion/drawer.js">
+<link rel="modulepreload" href="/static/recepcion/drawer-view.js">
+<link rel="modulepreload" href="/static/recepcion/forms.js">
+<link rel="modulepreload" href="/static/orders.js">
+<link rel="modulepreload" href="/static/recepcion/orders.js">
+<link rel="modulepreload" href="/static/recepcion/receipts.js">
+<link rel="modulepreload" href="/static/recepcion/state.js">
+<link rel="modulepreload" href="/static/recepcion/streaming.js">
+<link rel="modulepreload" href="/static/recepcion/today.js">
+<link rel="modulepreload" href="/static/recepcion/users.js">
 </head>
 <body>
 <header class="top">
   <div class="top-band">
     <div class="top-bar">
-      <div class="brand"><span id="logo"></span><b>Llave</b></div>
+      <div class="brand" id="brand"></div>
       <nav class="tabs" id="tabs" aria-label="Secciones"></nav>
       <div class="top-right">
         <span class="clock" id="clock"></span>
@@ -41,12 +57,14 @@
     </div>
   </section>
   <section id="v-caja" hidden></section>
+  <section id="v-pedidos" hidden></section>
   <section id="v-comprobantes" hidden></section>
   <section id="v-streaming" hidden></section>
   <section id="v-hoy" hidden></section>
   <section id="v-analisis" hidden></section>
   <section id="v-usuarios" hidden></section>
   <section id="v-registro" hidden></section>
+  <section id="v-configuracion" hidden></section>
 </main>
 
 <footer class="foot"><span id="footLogo"></span><span>Llave</span></footer>

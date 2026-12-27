@@ -1,0 +1,13 @@
+name: llave-smoke
+services:
+  hotel:
+    ports: !reset []
+    volumes: !reset []
+  smoke:
+    image: python:3.12-slim
+    depends_on:
+      hotel:
+        condition: service_healthy
+    volumes:
+      - ./tests/api_smoke.py:/api_smoke.py:ro
+    command: ["python", "-u", "/api_smoke.py", "http://hotel:3000"]

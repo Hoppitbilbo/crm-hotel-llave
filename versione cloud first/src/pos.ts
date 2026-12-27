@@ -1,50 +1,67 @@
 // Prodotti, scorte e vendita diretta. Niente frigobar: tutto passa dalla cassa.
 
-import { currentShift, validMethod } from "./cash";
-import { type Ctx, requireRole } from "./ctx";
-import { externalRef, recordPayment } from "./billing";
-import { Line, customer } from "./sunat";
-import { arr, audit, bad, bool, conflict, int, nowS, obj, optInt, soles, str } from "./util";
+import { externalRef, recordPayment } from "./billing.ts";
+import { requireOpenShift, validMethod } from "./cash.ts";
+import { type Ctx, requireRole } from "./ctx.ts";
+import { bad, conflict } from "./errors.ts";
+import { arr, bool, clean, int, obj, optInt, str } from "./input.ts";
+import { soles } from "./logic.ts";
+import { parseOffer, saveOffers } from "./providers.ts";
+import { type Db, audit } from "./sql.ts";
+import { customer, makeLine } from "./sunat.ts";
+import { nowS } from "./time.ts";
+
+const MAX_QTY = 100;
 
 type Product = {
   id: number; name: string; category: string; price_cents: number; stock: number | null;
   min_stock: number; igv: string; amenity: number; active: number;
+  /** cosa comprende (cene, combo): lo legge chi vende e chi porta */
+  details: string | null;
+  /** si porta in stanza: venderlo apre un pedido */
+  room_service: number;
 };
 
 export function list(c: Ctx) {
   requireRole(c.user, "admin", "recepcion", "limpieza");
   const products = c.db.all<Product>(
-    "SELECT id,name,category,price_cents,stock,min_stock,igv,amenity,active FROM products ORDER BY category,name",
-  ).map((p) => ({ ...p, amenity: p.amenity === 1, active: p.active === 1 }));
+    "SELECT id,name,category,price_cents,stock,min_stock,igv,amenity,active,details,room_service FROM products ORDER BY category,name",
+  ).map((p) => ({ ...p, amenity: p.amenity === 1, active: p.active === 1, room_service: p.room_service === 1 }));
   return { products };
 }
 
 export function upsert(c: Ctx) {
   requireRole(c.user, "admin");
-  const b = c.body;
-  const id = optInt(b.id);
-  const name = str(b.name).trim();
-  const category = str(b.category);
-  const price = int(b.price_cents);
-  const stock = optInt(b.stock);
-  const minStock = int(b.min_stock);
-  const igv = str(b.igv);
-  const amenity = bool(b.amenity) ? 1 : 0;
-  const active = bool(b.active, true) ? 1 : 0;
-  if (!name || price < 0 || !["gravado", "exonerado"].includes(igv)) throw bad("Datos del producto no válidos");
+  const { body } = c;
+  const id = optInt(body.id);
+  const name = str(body.name).trim();
+  const category = str(body.category);
+  const price = int(body.price_cents);
+  const stock = optInt(body.stock);
+  const minStock = int(body.min_stock);
+  const igv = str(body.igv);
+  const amenity = bool(body.amenity);
+  const active = bool(body.active, true);
+  const details = clean(body.details);
+  const roomService = bool(body.room_service);
+  const offers = body.offers === undefined ? null : arr(body.offers).map(parseOffer);
+  if (!name || price < 0 || minStock < 0 || (stock ?? 0) < 0 || !["gravado", "exonerado"].includes(igv)) throw bad("Datos del producto no válidos");
+  if (details && details.length > 300) throw bad("Descripción demasiado larga (máximo 300)");
+  if (roomService && amenity) throw bad("Un insumo de limpieza no se vende a la habitación");
   return c.tx(() => {
     const { db } = c;
-    let pid: number;
-    if (id != null) {
-      db.run("UPDATE products SET name=?,category=?,price_cents=?,min_stock=?,igv=?,amenity=?,active=? WHERE id=?",
-        name, category, price, minStock, igv, amenity, active, id);
-      pid = id;
+    let productId = id;
+    if (productId == null) {
+      productId = db.insert("INSERT INTO products(name,category,price_cents,stock,min_stock,igv,amenity,active,details,room_service) VALUES(?,?,?,?,?,?,?,?,?,?)",
+        name, category, price, stock, minStock, igv, amenity, active, details, roomService);
     } else {
-      pid = db.insert("INSERT INTO products(name,category,price_cents,stock,min_stock,igv,amenity,active) VALUES(?,?,?,?,?,?,?,?)",
-        name, category, price, stock, minStock, igv, amenity, active);
+      // le scorte cambiano solo con adjustStock, che chiede un motivo
+      db.run("UPDATE products SET name=?,category=?,price_cents=?,min_stock=?,igv=?,amenity=?,active=?,details=?,room_service=? WHERE id=?",
+        name, category, price, minStock, igv, amenity, active, details, roomService, productId);
     }
+    if (offers) saveOffers(db, productId, offers);
     audit(db, c.user.id, "producto", null, `${name} · ${soles(price)}`);
-    return { id: pid };
+    return { id: productId };
   });
 }
 
@@ -57,49 +74,53 @@ export function adjustStock(c: Ctx) {
   return c.tx(() => {
     const { db } = c;
     const id = c.params[0];
-    const p = db.one<{ name: string; stock: number | null }>("SELECT name,stock FROM products WHERE id=?", id);
-    if (!p) throw bad("Producto no encontrado");
-    if (p.stock == null) throw bad("Este producto no controla stock");
-    if (p.stock + delta < 0) throw conflict("El stock no puede quedar negativo");
+    const product = db.one<{ name: string; stock: number | null }>("SELECT name,stock FROM products WHERE id=?", id);
+    if (!product) throw bad("Producto no encontrado");
+    if (product.stock == null) throw bad("Este producto no controla stock");
+    if (product.stock + delta < 0) throw conflict("El stock no puede quedar negativo");
     db.run("UPDATE products SET stock=stock+? WHERE id=?", delta, id);
-    audit(db, c.user.id, "stock", null, `${p.name} ${delta > 0 ? "+" : ""}${delta} · ${reason}`);
-    return { stock: p.stock + delta };
+    audit(db, c.user.id, "stock", null, `${product.name} ${delta > 0 ? "+" : ""}${delta} · ${reason}`);
+    return { stock: product.stock + delta };
   });
+}
+
+/** Prodotto in vendita, con le scorte già scalate (se le controlla). Va chiamato dentro una transazione. */
+export function takeFromStock(db: Db, productId: number, qty: number) {
+  const product = db.one<{ name: string; price_cents: number; stock: number | null; igv: string; room_service: number }>(
+    "SELECT name,price_cents,stock,igv,room_service FROM products WHERE id=? AND active=1 AND amenity=0", productId);
+  if (!product) throw bad("Producto no disponible");
+  if (product.stock != null) {
+    if (product.stock < qty) throw conflict(`Solo quedan ${product.stock} de ${product.name}`);
+    db.run("UPDATE products SET stock=stock-? WHERE id=?", qty, productId);
+  }
+  return product;
 }
 
 export function directSale(c: Ctx) {
   requireRole(c.user, "admin", "recepcion");
-  const items = arr(c.body.items).map((x) => { const o = obj(x); return { product_id: int(o.product_id), qty: int(o.qty) }; });
-  const cust = customer(c.body.receipt);
-  const extRef = externalRef(c.body.external_ref);
+  const items = arr(c.body.items).map(obj).map((o) => ({ productId: int(o.product_id), qty: int(o.qty) }));
+  const buyer = customer(c.body.receipt);
+  const receiptRef = externalRef(c.body.external_ref);
   if (!items.length) throw bad("El carrito está vacío");
   return c.tx(() => {
     const { db } = c;
-    const shift = currentShift(db);
-    if (shift == null) throw bad("Abre la caja antes de cobrar");
+    const shift = requireOpenShift(db);
     const method = validMethod(c.body.method);
-    const lines: Line[] = [];
-    const rows: [number, number, number][] = [];
-    for (const it of items) {
-      if (it.qty < 1 || it.qty > 100) throw bad("Cantidad no válida");
-      const p = db.one<{ name: string; price_cents: number; stock: number | null; igv: string }>(
-        "SELECT name,price_cents,stock,igv FROM products WHERE id=? AND active=1 AND amenity=0", it.product_id);
-      if (!p) throw bad("Producto no disponible");
-      if (p.stock != null) {
-        if (p.stock < it.qty) throw conflict(`Solo quedan ${p.stock} de ${p.name}`);
-        db.run("UPDATE products SET stock=stock-? WHERE id=?", it.qty, it.product_id);
-      }
-      lines.push(Line(p.name, it.qty, p.price_cents, p.igv));
-      rows.push([it.product_id, it.qty, p.price_cents]);
-    }
-    const pay = recordPayment(db, c.features, {
-      userId: c.user.id, shift, method, lines, stayId: null, customer: cust, externalRef: extRef,
+    const sold = items.map(({ productId, qty }) => {
+      if (qty < 1 || qty > MAX_QTY) throw bad("Cantidad no válida");
+      const product = takeFromStock(db, productId, qty);
+      if (product.room_service) throw bad(`${product.name} se vende desde la habitación`);
+      return { productId, qty, ...product };
     });
-    for (const [pid, qty, price] of rows) {
+    const payment = recordPayment(db, c.features, {
+      userId: c.user.id, shift, method, stayId: null, customer: buyer, externalRef: receiptRef,
+      lines: sold.map((s) => makeLine(s.name, s.qty, s.price_cents, s.igv)),
+    });
+    for (const s of sold) {
       db.run("INSERT INTO sales(product_id,qty,unit_cents,mode,receipt_id,created_at,user_id) VALUES(?,?,?,'directa',?,?,?)",
-        pid, qty, price, pay.receiptId, nowS(), c.user.id);
+        s.productId, s.qty, s.price_cents, payment.receiptId, nowS(), c.user.id);
     }
-    audit(db, c.user.id, "venta_directa", null, `${lines.length} ítems · ${soles(pay.total)}`);
-    return { receipt: pay.receipt };
+    audit(db, c.user.id, "venta_directa", null, `${sold.length} ítems · ${soles(payment.total)}`);
+    return { receipt: payment.receipt };
   });
 }

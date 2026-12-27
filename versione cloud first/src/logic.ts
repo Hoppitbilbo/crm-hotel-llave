@@ -1,33 +1,52 @@
 // Regole pure, senza database: le stesse della versione Rust, coperte da tests/logic.test.ts.
 
-/** Tempo extra: entro la tolleranza non si paga; oltre, si paga ogni blocco iniziato.
- *  Ritorna [minuti oltre, blocchi, importo in centesimi]. */
-export function overtime(dueMs: number, atMs: number, blockMin: number, blockCents: number, tolMin: number): [number, number, number] {
-  const over = Math.trunc((atMs - dueMs) / 1000);
-  if (over <= tolMin * 60) return [Math.trunc(Math.max(over, 0) / 60), 0, 0];
-  const blocks = Math.trunc((over + blockMin * 60 - 1) / (blockMin * 60));
-  return [Math.trunc(over / 60), blocks, blocks * blockCents];
+import { MIN, addDays, datePe, hourPe, peAt } from "./time.ts";
+
+export type Overtime = { minutesOver: number; blocks: number; cents: number };
+
+/** Tempo extra: entro la tolleranza non si paga; oltre, si paga ogni blocco iniziato. */
+export function overtime(dueMs: number, atMs: number, blockMin: number, blockCents: number, toleranceMin: number): Overtime {
+  const secondsOver = Math.max(0, Math.trunc((atMs - dueMs) / 1000));
+  const minutesOver = Math.trunc(secondsOver / 60);
+  if (secondsOver <= toleranceMin * 60) return { minutesOver, blocks: 0, cents: 0 };
+  const blocks = Math.ceil(secondsOver / (blockMin * 60));
+  return { minutesOver, blocks, cents: blocks * blockCents };
+}
+
+/** Il pernottamento finisce sempre alle 08:00, ora del Perù. */
+const OVERNIGHT_END_HOUR = 8;
+
+/** Scadenza di un turno: a blocchi dopo i minuti della tariffa, il pernottamento alle prossime 08:00. */
+export function dueTime(kind: string, minutes: number, startMs: number): number {
+  if (kind !== "pernocte") return startMs + minutes * MIN;
+  const today = datePe(startMs);
+  return peAt(hourPe(startMs) >= OVERNIGHT_END_HOUR ? addDays(today, 1) : today, OVERNIGHT_END_HOUR);
 }
 
 /** Età compiuta in un giorno ("YYYY-MM-DD"). */
 export function ageOn(birth: string, day: string): number {
-  const [by, bm, bd] = birth.split("-").map(Number);
-  const [y, m, d] = day.split("-").map(Number);
-  let a = y - by;
-  if (m < bm || (m === bm && d < bd)) a -= 1;
-  return a;
+  const [birthYear, birthMonth, birthDay] = birth.split("-").map(Number);
+  const [year, month, dayOfMonth] = day.split("-").map(Number);
+  const hadBirthday = month > birthMonth || (month === birthMonth && dayOfMonth >= birthDay);
+  return year - birthYear - (hadBirthday ? 0 : 1);
 }
 
-/** Cifra di controllo del RUC (modulo 11). */
+const RUC_WEIGHTS = [5, 4, 3, 2, 7, 6, 5, 4, 3, 2];
+
+/** RUC con prefisso ammesso e cifra di controllo corretta (modulo 11: 10 vale 0, 11 vale 1). */
 export function validRuc(ruc: string): boolean {
-  if (!/^\d{11}$/.test(ruc)) return false;
-  if (!["10", "15", "17", "20"].includes(ruc.slice(0, 2))) return false;
-  const d = [...ruc].map(Number);
-  const w = [5, 4, 3, 2, 7, 6, 5, 4, 3, 2];
-  const sum = w.reduce((s, x, i) => s + x * d[i], 0);
-  const r = 11 - (sum % 11);
-  const check = r === 10 ? 0 : r === 11 ? 1 : r;
-  return check === d[10];
+  if (!/^(10|15|17|20)\d{9}$/.test(ruc)) return false;
+  const digits = [...ruc].map(Number);
+  const sum = RUC_WEIGHTS.reduce((total, weight, i) => total + weight * digits[i], 0);
+  return (11 - (sum % 11)) % 10 === digits[10];
+}
+
+/** Telefono in formato internazionale senza "+" (tel: e WhatsApp), o null. Senza prefisso si intende il Perù. */
+export function parsePhone(text: string): string | null {
+  const digits = text.replace(/[\s().-]/g, "");
+  if (/^9\d{8}$/.test(digits)) return `51${digits}`; // cellulare
+  if (/^0\d{8}$/.test(digits)) return `51${digits.slice(1)}`; // fisso con codice di città: 01 4567890
+  return /^\+?[1-9]\d{9,14}$/.test(digits) ? digits.replace("+", "") : null;
 }
 
 /** Documento del cliente sullo scontrino. */
@@ -53,3 +72,6 @@ export function igvSplit(gravadoCents: number): { taxable: number; igv: number }
   const taxable = Math.round((gravadoCents * 100) / 118);
   return { taxable, igv: gravadoCents - taxable };
 }
+
+/** "S/ 12.50" */
+export const soles = (cents: number) => `S/ ${Math.trunc(cents / 100)}.${String(Math.abs(cents % 100)).padStart(2, "0")}`;

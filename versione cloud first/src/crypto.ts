@@ -3,69 +3,67 @@
 // La chiave vive fuori dal database: variabile LLAVE_KEY (64 caratteri esadecimali) nel file .env.
 
 import { randomBytes, scrypt, timingSafeEqual, type webcrypto } from "node:crypto";
-import { HttpError } from "./util";
+import { HttpError } from "./errors.ts";
 
 export type CryptoKey = webcrypto.CryptoKey;
 
-const enc = new TextEncoder();
-const hex = (b: ArrayBuffer) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
-const b64 = (b: Uint8Array) => btoa(String.fromCharCode(...b));
-const unb64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+/** Lunghezza del nonce AES-GCM, in testa a ogni dato cifrato. */
+const NONCE_BYTES = 12;
+const SESSION_TOKEN_BYTES = 24;
 
 export async function importKey(hexKey: string | undefined): Promise<CryptoKey> {
-  const h = (hexKey ?? "").trim();
-  if (!/^[0-9a-fA-F]{64}$/.test(h)) {
+  const digits = (hexKey ?? "").trim();
+  if (!/^[0-9a-fA-F]{64}$/.test(digits)) {
     throw new HttpError(500, "Falta la clave de cifrado LLAVE_KEY (64 caracteres hex) en el archivo .env del servidor");
   }
-  const raw = Uint8Array.from(h.match(/../g)!.map((x) => Number.parseInt(x, 16)));
-  return crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt", "decrypt"]);
+  return crypto.subtle.importKey("raw", Buffer.from(digits, "hex"), "AES-GCM", false, ["encrypt", "decrypt"]);
 }
 
 export async function encrypt(key: CryptoKey, plain: string): Promise<string> {
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, enc.encode(plain)));
-  const out = new Uint8Array(12 + ct.length);
-  out.set(iv);
-  out.set(ct, 12);
-  return b64(out);
+  const iv = randomBytes(NONCE_BYTES);
+  const encrypted = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, Buffer.from(plain, "utf8"));
+  return Buffer.concat([iv, Buffer.from(encrypted)]).toString("base64");
 }
 
+/** null se il dato è rovinato o cifrato con un'altra chiave. */
 export async function decrypt(key: CryptoKey, data: string): Promise<string | null> {
   try {
-    const raw = unb64(data);
-    if (raw.length < 13) return null;
-    const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: raw.slice(0, 12) }, key, raw.slice(12));
-    return new TextDecoder().decode(pt);
+    const raw = Buffer.from(data, "base64");
+    const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: raw.subarray(0, NONCE_BYTES) }, key, raw.subarray(NONCE_BYTES));
+    return Buffer.from(plain).toString("utf8");
   } catch {
     return null;
   }
 }
 
 // ---------- password: scrypt con salt casuale, formato "scrypt$N$salt$hash" ----------
-const N = 16384;
-const scryptP = (pw: string, salt: Buffer, n: number) =>
-  new Promise<Buffer>((ok, ko) =>
-    scrypt(pw.normalize("NFKC"), salt, 32, { N: n, r: 8, p: 1 }, (e, k) => (e ? ko(e) : ok(k))));
+const SCRYPT_COST = 16384;
+const MIN_SCRYPT_COST = 1024;
+const HASH_BYTES = 32;
+const SALT_BYTES = 16;
+
+const derive = (password: string, salt: Buffer, cost: number) =>
+  new Promise<Buffer>((resolve, reject) =>
+    scrypt(password.normalize("NFKC"), salt, HASH_BYTES, { N: cost, r: 8, p: 1 }, (error, hash) => (error ? reject(error) : resolve(hash))));
+
+const formatHash = (salt: Buffer, hash: Buffer) => ["scrypt", SCRYPT_COST, salt.toString("base64"), hash.toString("base64")].join("$");
 
 export const MIN_PASSWORD = 8;
 
-export async function hashPassword(pw: string): Promise<string> {
-  const salt = randomBytes(16);
-  const k = await scryptP(pw, salt, N);
-  return ["scrypt", N, salt.toString("base64"), k.toString("base64")].join("$");
+export async function hashPassword(password: string): Promise<string> {
+  const salt = randomBytes(SALT_BYTES);
+  return formatHash(salt, await derive(password, salt, SCRYPT_COST));
 }
 
-export async function verifyPassword(pw: string, stored: string): Promise<boolean> {
-  const [alg, n, salt, hash] = stored.split("$");
-  if (alg !== "scrypt" || !salt || !hash || !(Number(n) >= 1024)) return false;
-  const want = Buffer.from(hash, "base64");
-  const got = await scryptP(pw, Buffer.from(salt, "base64"), Number(n));
-  return got.length === want.length && timingSafeEqual(got, want);
+export async function verifyPassword(password: string, stored: string): Promise<boolean> {
+  const [algorithm, cost, salt, hash] = stored.split("$");
+  if (algorithm !== "scrypt" || !salt || !hash || !(Number(cost) >= MIN_SCRYPT_COST)) return false;
+  const expected = Buffer.from(hash, "base64");
+  const actual = await derive(password, Buffer.from(salt, "base64"), Number(cost));
+  return actual.length === expected.length && timingSafeEqual(actual, expected);
 }
 
 /** Hash che non corrisponde a nessuna password: se l'utente non esiste si spende lo stesso tempo. */
-export const DUMMY_HASH = ["scrypt", N, Buffer.alloc(16).toString("base64"), Buffer.alloc(32).toString("base64")].join("$");
+export const DUMMY_HASH = formatHash(Buffer.alloc(SALT_BYTES), Buffer.alloc(HASH_BYTES));
 
-export function randomToken(): string {
-  return hex(crypto.getRandomValues(new Uint8Array(24)).buffer as ArrayBuffer);
-}
+export const randomToken = (): string => randomBytes(SESSION_TOKEN_BYTES).toString("hex");

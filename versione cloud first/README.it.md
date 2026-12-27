@@ -7,12 +7,47 @@ Gestionale per hotel a ore e centri massaggi. Un solo processo Node.js con dentr
 - **Accesso con utente e password.** Tre ruoli: amministrazione, reception, pulizie. Chi ha il ruolo pulizie, dopo l'accesso, vede solo l'app delle pulizie.
 - **Nessuna dipendenza a runtime.** Usa solo Node ≥ 22.13: il database è `node:sqlite`, le password sono scrypt di `node:crypto`. `npm install` serve solo per compilare.
 - **Leggero.** Le pagine sono compresse in brotli all'avvio: tutta l'app della reception pesa circa 20 KB in rete. Il JSON delle API è compresso (il tablero passa da 5,8 KB a 1,2 KB) e i file non modificati non vengono riscaricati (risposta 304). Con lo schermo spento o l'app in un'altra scheda non interroga il server.
-- **Occupa poco spazio.** Il telefono riduce le foto a 1024 px in WEBP (JPG su Safari): circa 60–120 KB invece di 3–5 MB. Le foto delle pulizie concluse da più di 60 giorni senza segnalazioni aperte si cancellano da sole (setting `fotos_dias`), e lo spazio torna al disco. I backup giornalieri sono compressi con gzip: il database demo con 60 giorni di attività (circa 1.100 turni e 1.600 pagamenti) occupa 1,3 MB, e 260 KB compresso.
+- **Occupa poco spazio.** Il telefono riduce le foto a 1024 px in WEBP (JPG su Safari): circa 60–120 KB invece di 3–5 MB. Le foto delle pulizie concluse da più di 60 giorni senza segnalazioni aperte si cancellano da sole (i giorni si cambiano in Configuración), e lo spazio torna al disco. I backup giornalieri sono compressi con gzip: il database demo con 60 giorni di attività (circa 1.100 turni e 1.600 pagamenti) occupa 1,3 MB, e 260 KB compresso.
 - **Si installa come app.** Dal telefono: menu del browser → "Aggiungi a schermata Home".
+
+## Configurazione dall'interfaccia
+
+Al primo accesso l'amministratore trova una procedura in tre passi: nome dell'hotel, dati dell'azienda, logo. Poi tutto si cambia nella scheda **Configuración**, solo per l'amministrazione, e vale subito, senza riavviare:
+
+| Sezione | Cosa si imposta |
+|---|---|
+| Hotel | logo, nome, sede, razón social, RUC (con cifra di controllo verificata) |
+| Habitaciones y tarifas | tipi, stanze (anche molte insieme: `101-110, 201`), prezzi, tempo extra, tolleranza |
+| Productos | prezzo, categoria, avviso di scorta, IGV; le scorte si correggono in Caja, con un motivo |
+| SUNAT y RENIEC | interruttori, serie dei comprobantes, token di Decolecta (cifrato, non si rivede più) |
+| Reglas | minuti massimi di pulizia, avviso prima della scadenza, giorni di conservazione delle foto |
+
+Una stanza o una tariffa con uno storico non si cancella: si disattiva. Una tariffa cambiata vale per i turni nuovi, chi è già dentro paga quella con cui è entrato. I comprobantes già emessi conservano il RUC e la razón social di quando sono stati emessi.
+
+> **SUNAT: l'invio è ancora simulato.** Finché non si collega un PSE vero (`mockPse` in `src/sunat.ts`) nessun comprobante arriva a SUNAT. Per questo un hotel nuovo parte con SUNAT spento, qualunque sia `LLAVE_SUNAT`, e l'interruttore non si può accendere. Con `LLAVE_DEMO=1` invece si può provare.
+
+## Pedidos: cibo e servizi in stanza
+
+Per gli hotel senza cucina, che comprano dai ristoranti vicini e rivendono con un sovrapprezzo.
+
+1. **Configuración → Proveedores**: nome e telefono di ogni ristorante.
+2. **Configuración → Productos y menú**: il piatto, il prezzo per l'ospite e, per ogni fornitore, quanto chiede e come ordinarlo. Lo stesso piatto può avere più fornitori; uno è quello da chiamare per primo. Una cena per due con Netflix è un prodotto con «Qué incluye».
+3. **Dalla stanza occupata** si sceglie il piatto, la quantità e una nota: va sul conto e apre un pedido.
+4. **Scheda Pedidos**: chiama o scrive su WhatsApp al fornitore (messaggio già pronto). Se non può, si passa a un altro. Quando il cibo arriva, si sceglie chi lo porta: gli appare nell'app delle pulizie, anche durante una pulizia, e si può chiamarlo o scrivergli.
+5. **Se il ristorante non consegna**, «Mandar a recoger»: chi va vede indirizzo, cosa chiedere e quanti soldi portare, poi sale direttamente in stanza.
+6. **Pagare il fornitore**: contanti dalla cassa, Yape o Plin, per un pedido o per tutto il debito. I contanti escono dall'atteso della chiusura. Se il monto è diverso da quello concordato serve una nota (es. «+ mototaxi»).
+
+In fondo alla scheda, **Contactos** apre WhatsApp o la chiamata con ogni fornitore e dipendente. Da telefono e tablet si apre l'app; da PC l'app desktop o WhatsApp Web, dove va collegato una volta il WhatsApp dell'hotel. I numeri si mettono in Configuración → Proveedores e in Usuarios.
+
+Non si può chiudere il conto con pedidos non consegnati. Annullarne uno lo toglie dal conto; se il fornitore ha già accettato serve la password di un amministratore. Il costo dei fornitori entra da solo nei gastos dell'Análisis: non va registrato a mano.
+
+Un pagamento si annulla con la password di un amministratore, finché la cassa di quel turno è aperta. Yape e Plin si registrano soltanto: il pagamento si fa dal telefono.
+
+**Limiti:** WhatsApp si apre con il messaggio scritto, ma l'invio lo conferma una persona. L'app avvisa con suono e vibrazione solo se è aperta sullo schermo: a telefono bloccato serve WhatsApp o una chiamata. Un pedido ha un solo fornitore: un combo da due ristoranti si carica come due prodotti.
 
 ## Moduli: SUNAT e RENIEC
 
-Non tutti gli hotel vogliono che Llave emetta i comprobantes: molti hanno un contador esterno. Per questo SUNAT e RENIEC sono due interruttori indipendenti nel file `.env`, da scegliere durante l'installazione. Il programma è uno solo per tutte e quattro le combinazioni.
+Non tutti gli hotel vogliono che Llave emetta i comprobantes: molti hanno un contador esterno. Per questo SUNAT e RENIEC sono due interruttori indipendenti, in **Configuración**. Il file `.env` dà solo il valore iniziale: dal primo uso dell'interruttore vale quello. Il programma è uno solo per tutte e quattro le combinazioni.
 
 | | `LLAVE_SUNAT=1` (predefinito) | `LLAVE_SUNAT=0` |
 |---|---|---|
@@ -63,19 +98,49 @@ I suggerimenti sono regole semplici, e ognuna scrive il numero su cui si basa: n
 - **Il periodo massimo (366 giorni) limita il carico di una richiesta.** L'export è l'"extract" dell'ETL: il foglio Excel del contador diventa il suo magazzino dati.
 - **Migrazione v3 compatibile.** Si aggiungono una tabella nuova (`expenses`) e tre indici per data; nessun dato esistente viene toccato.
 
-Il modulo dell'interfaccia (`public/static/analisis.js`, senza librerie) si scarica solo quando un amministratore apre la scheda.
+Il modulo dell'interfaccia (`public/static/analisis.js` e la cartella `analisis/`, senza librerie) si scarica solo quando un amministratore apre la scheda.
 
 ## Struttura
 
-- `src/server.ts`: server HTTP. File statici precompressi, API, coda SUNAT ogni 4 s, manutenzione e backup giornalieri.
-- `src/hotel.ts`: sessioni, login, router delle API. Ogni modifica è una transazione: va a buon fine per intero oppure non lascia traccia.
+- `src/server.ts`: server HTTP e avvio. File statici precompressi (`assets.ts`), coda SUNAT ogni 4 s, manutenzione e backup giornalieri (`backup.ts`). Le variabili d'ambiente del server stanno in `config.ts`.
+- `src/hotel.ts`: sessioni, login e gestione delle richieste API. Ogni modifica è una transazione: va a buon fine per intero oppure non lascia traccia. L'elenco delle rotte è in `routes.ts`, il primo avvio in `install.ts`, il freno ai tentativi di accesso in `login-throttle.ts`.
+- `src/settings.ts`: dati dell'hotel, logo, moduli, serie e regole. `src/catalog.ts`: stanze, tipi e tariffe.
+- `src/orders.ts`: il percorso dei pedidos in stanza. `src/providers.ts`: fornitori e cosa vende ognuno. `src/provider-payments.ts`: pagamenti e debiti.
 - `src/users.ts`: gestione utenti (solo amministratore) e cambio della propria password.
 - `src/billing.ts`: l'incasso. È l'unico punto che decide se emettere un comprobante (SUNAT) o registrare solo il pagamento.
-- `src/rooms.ts`, `cash.ts`, `pos.ts`, `sunat.ts`, `cleaning.ts`, `streaming.ts`, `report.ts`: le funzioni del gestionale.
-- `src/analytics.ts`: análisis, problemi, suggerimenti ed esportazione. `src/expenses.ts`: gastos. `src/xlsx.ts`: CSV ed Excel con grafici, senza dipendenze.
-- `src/db.ts`: schema con versione (`PRAGMA user_version`). Le modifiche future si aggiungono in fondo a `MIGRATIONS`.
-- `public/`: interfaccia (HTML, CSS e JS senza framework).
+- `src/board.ts`, `rooms.ts`, `stay.ts`, `cash.ts`, `pos.ts`, `sunat.ts`, `cleaning.ts`, `incidents.ts`, `photos.ts`, `streaming.ts`, `report.ts`, `expenses.ts`: le funzioni del gestionale. `room-state.ts` è l'unico punto che cambia lo stato di una stanza.
+- `src/analytics/`: periodo, indicatori, problemi, suggerimenti e fogli esportati. `src/export/`: CSV ed Excel con grafici, senza dipendenze.
+- `src/schema.ts`: schema con versione (`PRAGMA user_version`). Le modifiche future si aggiungono in fondo a `MIGRATIONS`. `seed.ts`: dati iniziali. `demo.ts` e `demo-history.ts`: dati di prova.
+- `src/sql.ts`, `input.ts`, `errors.ts`, `time.ts`, `logic.ts`, `crypto.ts`: basi comuni (database, validazione, errori, ore del Perù, regole di calcolo, cifratura).
+- `public/`: interfaccia (HTML, CSS e JS senza framework). `static/recepcion/` ha un modulo per scheda, `static/analisis/` i grafici, `static/configuracion/` le sezioni della configurazione.
 - `data/` (o `LLAVE_DATA_DIR`): `llave.db` e `backups/llave-AAAA-MM-GG.db.gz`.
+
+## Demo locale con Docker Compose
+
+Da questa cartella, con Docker Desktop aggiornato, avvia la demo senza configurare un file `.env`. La build esegue il controllo TypeScript e i test automatici.
+
+```bash
+docker compose up --build --wait
+```
+
+Apri http://127.0.0.1:3000 e accedi con `rosa` / `rosa1234` (amministrazione), `carla` / `carla1234` (reception) o `juana` / `juana1234` (pulizie). Se la porta è occupata, anteponi `LLAVE_DEMO_PORT=3001` al comando e usa la porta 3001.
+
+Usa solo dati fittizi. SUNAT è simulato e RENIEC è disabilitato. Database, chiave e backup rimangono nel volume Docker dopo `docker compose down`. Per cancellare **tutti i dati della demo** e ripartire da zero, usa `docker compose down -v` prima del prossimo avvio.
+
+Per provare le API con un database nuovo e separato, anche mentre la demo è aperta, esegui
+
+```bash
+docker compose -f compose.yaml -f compose.smoke.yaml up --build --force-recreate --exit-code-from smoke
+docker compose -f compose.yaml -f compose.smoke.yaml down
+```
+
+### Prova manuale NUBEFACT
+
+Nella demo accedi come Rosa e apri **Configuración → SUNAT y RENIEC → NUBEFACT · Pruebas**. Senza credenziali puoi già verificare il JSON di una boleta fittizia da S/ 118. La coda dei pagamenti continua a usare il simulatore.
+
+Per la prova esterna verifica con NUBEFACT che l’account sia di test e che la serie sia abilitata. La URL da sola non distingue l’ambiente. In un file locale `.env` accanto a `compose.yaml` imposta `NUBEFACT_TEST_URL` (ruta HTTPS assegnata sotto `https://api.nubefact.com/api/v1/`), `NUBEFACT_TEST_TOKEN` (solo token) e `NUBEFACT_TEST_BOLETA` (es. `B001-1`, numero libero senza zeri iniziali). Riavvia con `docker compose up --build --wait`. Non condividere il file né l’output di `docker compose config`.
+
+**Non usare credenziali reali.** La demo ha password pubbliche. Generare crea una richiesta esterna con invio automatico disabilitato. Dopo un tentativo, anche se la risposta va persa, usa **Consultar en NUBEFACT**. La protezione contro i duplicati vale per la stessa ruta e numero nel volume locale. Se cancelli il volume, verifica prima il numero sul portale. Il formato API è stato testato con risposte simulate e richiede verifica col fornitore.
 
 ## Primo avvio in locale
 
@@ -172,7 +237,7 @@ Ripristino: ferma il servizio, poi `gunzip -c backups/llave-AAAA-MM-GG.db.gz > l
 ## Prove
 
 ```bash
-npm test                                          # regole pure (tempo extra, età, RUC, IGV) ed esportazione CSV/Excel
+npm test                                          # regole di calcolo, freno agli accessi, avvisi dell'analisi, CSV/Excel
 npm run check                                     # TypeScript
 LLAVE_DEMO=1 npm start                            # su un database nuovo, poi in un altro terminale:
 python3 tests/api_smoke.py http://127.0.0.1:3000  # prova completa delle API, análisis ed export inclusi (si adatta ai moduli attivi)

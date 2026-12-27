@@ -4,16 +4,20 @@
 //   con un altro sistema (contador esterno, SUNAT SOL, boleta fisica). Cassa e report funzionano uguale.
 // Va chiamato dentro una transazione: comprobante, pagamento e vendite si salvano insieme o per niente.
 
-import { type Features } from "./ctx";
-import { type Customer, type Line, emit, receiptBrief } from "./sunat";
-import { type Db, bad, nowS, optStr } from "./util";
+import { type Features } from "./ctx.ts";
+import { type Customer, type Line, emit, receiptBrief, sumLines } from "./sunat.ts";
+import { bad } from "./errors.ts";
+import { clean } from "./input.ts";
+import { type Db } from "./sql.ts";
+import { nowS } from "./time.ts";
+
+const MAX_REF_LENGTH = 40;
 
 /** Numero del comprobante esterno: facoltativo, testo breve (es. "B001-245" o "boleta física 0153"). */
 export function externalRef(v: unknown): string | null {
-  const s = optStr(v)?.trim();
-  if (!s) return null;
-  if (s.length > 40) throw bad("N° de comprobante externo demasiado largo (máximo 40 caracteres)");
-  return s;
+  const ref = clean(v);
+  if (ref && ref.length > MAX_REF_LENGTH) throw bad(`N° de comprobante externo demasiado largo (máximo ${MAX_REF_LENGTH} caracteres)`);
+  return ref;
 }
 
 export type Payment = {
@@ -30,18 +34,21 @@ export type Payment = {
   externalRef: string | null;
 };
 
-/** Registra l'incasso. Restituisce il comprobante emesso (o null) e l'id del pagamento. */
-export function recordPayment(db: Db, features: Features, p: Payment, createdAt = nowS()) {
-  const total = p.lines.reduce((s, l) => s + l.total_cents, 0);
-  const receiptId = features.sunat ? emit(db, p.userId, p.customer.kind, p.customer, p.lines, p.stayId, null, null) : null;
-  const paymentId = db.insert(
+/** Registra l'incasso. Restituisce il comprobante emesso (o null) e il totale incassato. */
+export function recordPayment(db: Db, features: Features, payment: Payment, createdAt = nowS()) {
+  const total = sumLines(payment.lines);
+  const receiptId = features.sunat
+    ? emit(db, { userId: payment.userId, kind: payment.customer.kind, customer: payment.customer, lines: payment.lines, stayId: payment.stayId })
+    : null;
+  db.run(
     `INSERT INTO payments(stay_id,receipt_id,shift_id,method,amount_cents,external_ref,created_at,user_id)
      VALUES(?,?,?,?,?,?,?,?)`,
-    p.stayId, receiptId, p.shift, p.method, total, features.sunat ? null : p.externalRef, createdAt, p.userId);
-  if (receiptId != null) for (const sid of p.saleIds ?? []) db.run("UPDATE sales SET receipt_id=? WHERE id=?", receiptId, sid);
+    payment.stayId, receiptId, payment.shift, payment.method, total, features.sunat ? null : payment.externalRef, createdAt, payment.userId);
+  if (receiptId != null) {
+    for (const saleId of payment.saleIds ?? []) db.run("UPDATE sales SET receipt_id=? WHERE id=?", receiptId, saleId);
+  }
   return {
     receiptId,
-    paymentId,
     total,
     /** per la risposta API: il comprobante o null */
     receipt: receiptId != null ? receiptBrief(db, receiptId) : null,

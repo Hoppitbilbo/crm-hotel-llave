@@ -1,0 +1,15 @@
+**
+!package.json
+!package-lock.json
+!tsconfig.json
+!src/
+!src/**
+!tests/
+!tests/*.test.ts
+!public/
+!public/**
+!docker-demo.mjs
+**/.env*
+**/*.db*
+**/*.key
+**/.DS_Store

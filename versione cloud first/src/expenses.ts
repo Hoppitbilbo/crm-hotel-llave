@@ -1,14 +1,21 @@
 // Gastos: le uscite che Llave non vede da solo (insumos, lavandería, luz, sueldos…). Solo amministrazione.
 // Non toccano la cassa: chi paga un fornitore dal cassetto lo registra qui e lo spiega nella chiusura.
 
-import { type Ctx, requireRole } from "./ctx";
-import { EXPENSE_CATEGORIES } from "./db";
-import { addDays, audit, bad, bool, int, isDate, notFound, nowS, soles, str, todayPe } from "./util";
+import { type Ctx, requireRole } from "./ctx.ts";
+import { bad, notFound } from "./errors.ts";
+import { bool, int, str } from "./input.ts";
+import { soles } from "./logic.ts";
+import { EXPENSE_CATEGORIES } from "./schema.ts";
+import { audit } from "./sql.ts";
+import { addDays, isDate, nowS, todayPe } from "./time.ts";
+
+const DEFAULT_DAYS = 30;
+const MAX_AMOUNT_CENTS = 100_000_000;
 
 export function list(c: Ctx) {
   requireRole(c.user, "admin");
   const to = c.query.get("to") ?? todayPe();
-  const from = c.query.get("from") ?? addDays(to, -30);
+  const from = c.query.get("from") ?? addDays(to, -DEFAULT_DAYS);
   if (!isDate(from) || !isDate(to)) throw bad("Fechas no válidas");
   const expenses = c.db.all(
     `SELECT e.id, e.day, e.category, e.description, e.amount_cents, e.invoice, u.name AS by
@@ -25,7 +32,7 @@ export function create(c: Ctx) {
   const description = str(c.body.description, "Escribe el concepto").trim().slice(0, 120);
   if (!description) throw bad("Escribe el concepto");
   const amount = int(c.body.amount_cents, "Monto no válido");
-  if (amount <= 0 || amount > 100_000_000) throw bad("Monto no válido");
+  if (amount <= 0 || amount > MAX_AMOUNT_CENTS) throw bad("Monto no válido");
   const invoice = bool(c.body.invoice);
   return c.tx(() => {
     const id = c.db.insert(
@@ -40,11 +47,11 @@ export function create(c: Ctx) {
 export function remove(c: Ctx) {
   requireRole(c.user, "admin");
   return c.tx(() => {
-    const e = c.db.one<{ day: string; category: string; description: string; amount_cents: number }>(
+    const expense = c.db.one<{ day: string; category: string; description: string; amount_cents: number }>(
       "SELECT day, category, description, amount_cents FROM expenses WHERE id=?", c.params[0]);
-    if (!e) throw notFound("Gasto no encontrado");
+    if (!expense) throw notFound("Gasto no encontrado");
     c.db.run("DELETE FROM expenses WHERE id=?", c.params[0]);
-    audit(c.db, c.user.id, "gasto_borrado", null, `${e.day} · ${e.category} · ${e.description} · ${soles(e.amount_cents)}`);
+    audit(c.db, c.user.id, "gasto_borrado", null, `${expense.day} · ${expense.category} · ${expense.description} · ${soles(expense.amount_cents)}`);
     return { ok: true };
   });
 }

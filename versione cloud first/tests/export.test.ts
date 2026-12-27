@@ -2,7 +2,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { inflateRawSync } from "node:zlib";
-import { toCsv, toXlsx, type Table } from "../src/xlsx.ts";
+import { toCsv } from "../src/export/csv.ts";
+import type { Table } from "../src/export/table.ts";
+import { toXlsx } from "../src/export/xlsx.ts";
 
 const t: Table = {
   name: "Prueba: [1]",
