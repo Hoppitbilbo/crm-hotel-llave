@@ -54,7 +54,12 @@ async function init() {
   onRefresh(() => state.tab === "pedidos" && renderOrders().catch(() => {}));
   onRefresh(paintOrderCount);
   await refresh();
-  showTab(location.hash.slice(1));
+  await showTab(location.hash.slice(1));
+  if (window.llaveDemo) {
+    const { tour } = await import("/static/configuracion/guide.js");
+    $("#trial-guide").onclick = tour;
+    if (window.llaveDemo.first) tour();
+  }
   startTimers();
   if (state.me.needs_setup) await (await loadSettings()).runSetup();
 }

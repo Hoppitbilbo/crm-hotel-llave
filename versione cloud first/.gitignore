@@ -5,3 +5,6 @@ data/
 # residui della vecchia versione Cloudflare
 .wrangler/
 .dev.vars
+
+showcase-out/
+.vercel/

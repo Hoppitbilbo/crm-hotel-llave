@@ -1,0 +1,58 @@
+#starting { position:fixed; inset:0; display:grid; place-items:center; background:#f1f5fa; z-index:99 }
+.trial-bar { background:#102f4e; color:white; padding:6px 20px; display:flex; gap:14px; align-items:center; font-size:14px }
+.trial-bar strong { margin-right:auto }
+.trial-bar button { border:none; background:none; text-decoration:underline; min-height:36px }
+.trial-contact { display:inline-flex; align-items:center; padding:8px 14px; border-radius:24px; background:#a8f2ce; color:#063e36; text-decoration:none; font-weight:bold }
+.hotel-wizard, .tour-card { color:#142f48; background:#fff; padding:0; border:0; border-radius:24px; box-shadow:0 24px 90px #102f4e24; max-height:92dvh; overscroll-behavior:contain }
+.hotel-wizard[open] { display:grid; width:min(910px,94vw); grid-template-columns:42% 58%; max-width:none }
+.hotel-wizard::backdrop { background:#e8eff5e8; backdrop-filter:blur(7px) }
+.hotel-wizard aside { background:#103a50; position:relative; color:white; padding:36px; display:flex; flex-direction:column; justify-content:space-between; overflow:hidden; min-height:540px }
+.wiz-art { position:absolute; inset:0; background:url(/static/hotel.svg) center /cover no-repeat }
+.wiz-brand,.wiz-caption { z-index:1; font-weight:bold; letter-spacing:-1px; font-size:28px; display:flex; align-items:center; gap:10px }
+.wiz-caption { font-size:24px }
+.wiz-brand svg { height:34px; width:34px; color:#ffc584 }
+.hotel-wizard form { padding:clamp(24px,4vw,52px); align-self:center; min-width:0; overflow-wrap:anywhere }
+.wiz-progress { color:#22695e; text-transform:uppercase; font-size:12px; font-weight:bold; letter-spacing:1.6px }
+.hotel-wizard progress { display:block; height:5px; width:100%; margin:12px 0 26px; border:0; background:#e2f0ed; accent-color:#247969; border-radius:9px; overflow:hidden }
+.hotel-wizard progress::-webkit-progress-bar { background:#e2f0ed }
+.hotel-wizard progress::-webkit-progress-value { background:#247969 }
+.hotel-wizard h2,.tour-card h2 { font-size:clamp(28px,3vw,38px); line-height:1.1; letter-spacing:-1.3px; margin:0 0 14px; color:#102f4e }
+.hotel-wizard p,.tour-card p { color:#455e70; font-size:16px; margin:0 0 20px; line-height:1.55 }
+.hotel-wizard label { display:block; font-size:14px; font-weight:bold; margin-top:14px }
+.hotel-wizard input:not([type=checkbox]) { width:100%; border:1px solid #b7c8d2; border-radius:10px; padding:13px; margin-top:6px; font-weight:400; font-size:16px; background:#fafcfe }
+.hotel-wizard input:focus { outline:3px solid #167e7030; border-color:#217669 }
+.hotel-wizard .wiz-check { display:flex; align-items:center; gap:7px }
+.wiz-check input { width:20px; height:20px; accent-color:#167567 }
+.wiz-grid { display:grid; grid-template-columns:1fr 1fr; gap:0 14px }
+.wiz-summary,.wiz-controls { display:flex; align-items:center; gap:8px }
+.wiz-summary { border-top:1px solid #dce6ea; padding:12px 0 }
+.wiz-summary span { flex:1 }
+.wiz-controls { margin-top:20px }
+.hotel-wizard button,.tour-card button { background:none; border:0; padding:10px; color:#17695c; font-weight:bold; min-height:44px; border-radius:10px }
+.wiz-controls .wiz-primary { color:#fff; background:#166759; flex:1; padding:14px; font-size:16px }
+.wiz-primary:hover { background:#104c43 }
+.hotel-wizard [data-sample] { width:100%; margin-top:6px }
+.hotel-wizard small { display:block; font-size:13px; color:#546b79; margin-top:12px }
+.hotel-wizard [role=alert] { margin-top:10px; color:#a23833 }
+.hotel-wizard button:disabled { opacity:.6 }
+.tour-card { margin:0; padding:22px; width:min(380px,calc(100vw - 24px)); max-width:none; border-radius:18px; position:fixed; overflow:visible; isolation:isolate; background:transparent; max-height:none }
+.tour-card::before { content:""; position:absolute; inset:0; background:white; border-radius:inherit; z-index:-1 }
+.tour-card::backdrop { background:transparent }
+.tour-card h2 { margin:10px 0; font-size:24px; letter-spacing:-.5px }
+.tour-card p { margin-bottom:6px; font-size:15px }
+.tour-spot { position:fixed; z-index:-2; border-radius:12px; border:3px solid #89eed0; box-shadow:0 0 0 200vmax #091e36b8; pointer-events:none }
+body:has(.tour-card[open],.hotel-wizard[open]) { overflow:hidden }
+@media (max-width:680px) {
+  .hotel-wizard[open] { display:block; width:94vw; border-radius:18px }
+  .hotel-wizard aside { padding:20px; min-height:112px }
+  .wiz-art { background-size:180px auto; background-position:right 57%; mask-image:linear-gradient(to right,transparent 40%,black 68%) }
+  .wiz-caption { display:none }
+  .hotel-wizard form { padding:22px }
+  .trial-bar { gap:6px; font-size:12px; padding:5px 10px }
+  .trial-contact { padding:8px 10px; white-space:nowrap }
+  .showcase .tabs { max-width:100% }
+}
+@media (max-height:480px) { .tour-card { max-height:90dvh; overflow:auto } .tour-card::backdrop { background:#091e3699 } }
+@media print { .trial-bar { display:none } }
+.wiz-chat { margin-top:16px; font-size:14px; display:flex; align-items:center; gap:12px }
+.wiz-chat .trial-contact { padding:6px 12px }

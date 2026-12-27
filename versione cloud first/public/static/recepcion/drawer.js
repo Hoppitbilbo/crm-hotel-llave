@@ -52,7 +52,7 @@ function newForm(room) {
   const form = { receipt: newReceipt(), method: "efectivo" };
   if (room.state !== "libre") return form;
   const firstTariff = state.board.tariffs.find((tariff) => tariff.type_id === room.type_id);
-  return { ...form, tariff_id: firstTariff?.id, guests: [{ doc_type: "DNI" }], pay_mode: "adelantado" };
+  return { ...form, tariff_id: firstTariff?.id, guests: [window.llaveDemo ? { doc_type: "DNI", name: "Ana Ejemplo", doc: "00000000", birthdate: "1990-01-01" } : { doc_type: "DNI" }], pay_mode: "adelantado" };
 }
 
 /** La cuenta llega sola cada pocos segundos: quien está escribiendo no debe perder el campo ni el cursor. */

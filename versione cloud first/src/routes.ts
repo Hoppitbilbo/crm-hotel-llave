@@ -19,6 +19,7 @@ import * as rooms from "./rooms.ts";
 import * as settings from "./settings.ts";
 import * as streaming from "./streaming.ts";
 import * as sunat from "./sunat.ts";
+import { configure } from "./wizard.ts";
 import * as users from "./users.ts";
 import type { Ctx, Module } from "./ctx.ts";
 
@@ -32,6 +33,7 @@ const ROUTES: [string, string, Handler, Module?][] = [
   ["GET", "/users", users.list],
   ["POST", "/users", users.upsert],
   // configuración (solo admin)
+  ["POST", "/settings/wizard", configure],
   ["GET", "/settings", settings.get],
   ["POST", "/settings/hotel", settings.saveHotel],
   ["POST", "/settings/logo", settings.saveLogo],

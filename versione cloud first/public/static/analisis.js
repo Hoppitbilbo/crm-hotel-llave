@@ -1,6 +1,6 @@
 // Análisis (solo administración): filtros, carga de datos y descargas. Se carga solo al abrir la pestaña:
 // la recepción no lo descarga. Cada gráfico tiene su tabla ("Ver tabla") con los mismos números.
-import { $, api, esc, fail, onClick, toast, todayISO } from "/static/common.js";
+import { $, api, request, esc, fail, onClick, toast, todayISO } from "/static/common.js";
 import { addExpense, deleteExpense } from "/static/analisis/expenses.js";
 import { PRESETS } from "/static/analisis/periods.js";
 import { bindTips } from "/static/analisis/tooltip.js";
@@ -94,7 +94,7 @@ function redrawOnResize() {
 async function download(options, button) {
   button.disabled = true;
   try {
-    const response = await fetch(`/api/analytics/export?${options}&${periodQuery()}`, { credentials: "same-origin" });
+    const response = await request(`/api/analytics/export?${options}&${periodQuery()}`, { credentials: "same-origin" });
     if (response.status === 401) { location.href = "/"; return; }
     if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || `Error ${response.status}`);
     const name = /filename="([^"]+)"/.exec(response.headers.get("content-disposition") || "")?.[1] || "llave";

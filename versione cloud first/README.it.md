@@ -1,5 +1,7 @@
 # Llave · versione server (Hostinger)
 
+[**Prova Llave dal browser**](https://llave-hotel-demo.vercel.app/) · Crea le tue camere oppure esplora un hotel di esempio. Non serve un account. Usa solo dati fittizi.
+
 *Italiano · [Español](README.md)*
 
 Gestionale per hotel a ore e centri massaggi. Un solo processo Node.js con dentro le API, l'interfaccia web e un database SQLite. Gira su un server Hostinger (VPS oppure hosting Node.js) e ha un indirizzo fisso, per esempio `https://llave.tuodominio.com`. La reception e le pulizie lo aprono da qualsiasi telefono o tablet.
@@ -244,3 +246,12 @@ python3 tests/api_smoke.py http://127.0.0.1:3000  # prova completa delle API, an
 ```
 
 Con `LLAVE_DEMO=1` il database nuovo contiene anche 60 giorni di storico inventato ma realistico (sempre uguale), perché l'analisi abbia qualcosa da mostrare. Lo storico include di proposito i casi da scoprire: martedì debole, mattine vuote, la 105 poco usata, guasti ripetuti nella 203, un'addetta più lenta, qualche differenza di cassa.
+
+
+## Demo pubblica su Vercel
+
+La demo usa il motore di Llave con SQLite WebAssembly. Il database è temporaneo e resta nella scheda del visitatore (sessionStorage). Non usare dati di clienti, password reali o credenziali fiscali. Nessun invio a SUNAT o RENIEC. Il link WhatsApp apre una conversazione che l'utente può decidere di inviare.
+
+In **Configuración → Asistente** puoi riaprire il tutorial, aggiungere camere senza cancellare quelle esistenti o azzerare la prova. Nel gestionale server la stessa sezione offre tutorial e aggiunta di camere, senza azzeramento.
+
+Con Node 22.13 o successivo, esegui `npm ci`, `npx playwright install chromium` e `npm run test:demo`. Quest'ultimo compila e verifica la demo locale. Per la pubblicazione manuale usa `npm run build:demo`, poi dalla sola cartella `showcase-out` esegui `vercel link --project llave-hotel-demo` e `vercel deploy --prod`. Verifica il sito con `node showcase/test.mjs https://llave-hotel-demo.vercel.app` dalla cartella del progetto.

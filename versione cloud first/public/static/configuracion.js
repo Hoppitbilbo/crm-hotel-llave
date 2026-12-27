@@ -1,5 +1,6 @@
 // Configuración (solo administración): se descarga al abrir la pestaña. Cada sección tiene su módulo.
 import { $, onClick } from "/static/common.js";
+import { renderGuide } from "/static/configuracion/guide.js";
 import { renderHotel } from "/static/configuracion/hotel.js";
 import { renderModules } from "/static/configuracion/modules.js";
 import { renderProducts } from "/static/configuracion/products.js";
@@ -15,6 +16,7 @@ await new Promise((resolve) => {
 });
 
 const SECTIONS = {
+  asistente: { label: "Asistente", render: renderGuide },
   hotel: { label: "Hotel", render: renderHotel },
   habitaciones: { label: "Habitaciones y tarifas", render: renderRooms },
   productos: { label: "Productos y menú", render: renderProducts },

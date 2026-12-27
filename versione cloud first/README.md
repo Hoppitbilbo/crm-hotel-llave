@@ -1,5 +1,7 @@
 # Llave · versión servidor (Hostinger)
 
+[**Prueba Llave en tu navegador**](https://llave-hotel-demo.vercel.app/) · Crea tus habitaciones o explora un hotel de ejemplo. Sin registro. Usa solo datos ficticios.
+
 *Español · [Italiano](README.it.md)*
 
 Sistema de gestión para hoteles por horas y centros de masajes. Un solo proceso Node.js que contiene la API, la interfaz web y una base de datos SQLite. Funciona en un servidor Hostinger (VPS o hosting Node.js) y tiene una dirección fija, por ejemplo `https://llave.tudominio.com`. Recepción y limpieza lo abren desde cualquier celular o tablet.
@@ -254,3 +256,12 @@ Con `LLAVE_DEMO=1` la base nueva incluye también 60 días de historial inventad
 ## Licencia
 
 Todos los derechos reservados: el código es público solo para consulta y no se puede reutilizar sin autorización escrita. Ver [LICENSE](../LICENSE).
+
+
+## Demo pública en Vercel
+
+La demo usa el motor de Llave con SQLite WebAssembly. La base temporal permanece en la pestaña del visitante (sessionStorage). Evita datos de huéspedes, contraseñas reales y credenciales fiscales. SUNAT y RENIEC no reciben datos. El enlace a WhatsApp abre una conversación y tú decides si envías el mensaje.
+
+En **Configuración → Asistente** puedes repetir el tutorial, añadir habitaciones sin borrar las existentes o reiniciar la prueba. La versión del servidor incluye el tutorial y el asistente para agregar habitaciones, sin reinicio de datos.
+
+Con Node 22.13 o superior, ejecuta `npm ci`, `npx playwright install chromium` y `npm run test:demo` para compilar y probar la demo local. Para publicar manualmente usa `npm run build:demo` y desde la carpeta `showcase-out` ejecuta `vercel link --project llave-hotel-demo` y `vercel deploy --prod`. Verifica el sitio con `node showcase/test.mjs https://llave-hotel-demo.vercel.app` desde la carpeta del proyecto.

@@ -31,6 +31,9 @@ export async function renderModules(root) {
     ${sunat.can_test_nubefact ? '<section class="panel cfg-panel cfg-nubefact"></section>' : ""}
     ${reniecPanel(reniec)}</div>`;
   const [sunatForm, reniecForm] = root.querySelectorAll("form");
+  if (window.llaveDemo) {
+    reniecForm.parentElement.innerHTML = "<h3>RENIEC</h3><p>Consulta de documentos desactivada en la demo. Usa datos ficticios.</p>";
+  }
   const reload = async (message) => { await reloadMe(); toast(message); await renderModules(root); };
   const setSunat = async (active) => {
     await api("POST", "/settings/sunat", { active });

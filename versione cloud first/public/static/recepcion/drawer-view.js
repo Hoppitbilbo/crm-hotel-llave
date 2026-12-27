@@ -27,7 +27,7 @@ function checkInView(room, form) {
   return `${section("Tarifa", `<div class="tiles">${tariffs.map((tariff) => tariffTile(tariff, tariff.id === form.tariff_id)).join("")}</div>`)}
     <div class="d-sec"><label>Registro de huéspedes</label>${form.guests.map((guest, i) => guestFields(form, guest, i)).join("")}
       ${form.guests.length < MAX_GUESTS ? `<button class="btn" data-act="add-guest" style="font-size:13px;padding:6px 10px">+ acompañante</button>` : ""}
-      <p class="muted">Con DNI, el nombre se completa solo desde RENIEC. Datos cifrados. Menores de edad: el sistema no permite el ingreso.</p></div>
+      <p class="muted">${window.llaveDemo ? "Usa el huésped ficticio. No ingreses documentos reales." : "Datos cifrados. Menores de edad: el sistema no permite el ingreso."}</p></div>
     ${section("Pago", payModes + (payNow ? `<div style="margin-top:8px">${methodSegment(form)}</div>` : ""))}
     ${payNow ? receiptBlock(form, price) : ""}
     ${needsShift ? `<div class="note-box bad">Caja cerrada: ábrela en Caja o elige “Al salir”.</div>` : ""}

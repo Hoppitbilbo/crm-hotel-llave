@@ -125,7 +125,29 @@ test("solo l'amministratore entra in Configuración", async () => {
   assert.equal((await call("GET", "/me")).needs_setup, false);
   await call("GET", "/settings", undefined, 403);
   await call("GET", "/catalog", undefined, 403);
-  for (const path of ["/settings/hotel", "/settings/logo", "/settings/sunat", "/settings/series", "/settings/reniec", "/settings/rules", "/room-types", "/room-types/1/delete", "/rooms", "/rooms/1", "/rooms/1/delete", "/tariffs", "/tariffs/1/delete"]) {
+  for (const path of ["/settings/wizard", "/settings/hotel", "/settings/logo", "/settings/sunat", "/settings/series", "/settings/reniec", "/settings/rules", "/room-types", "/room-types/1/delete", "/rooms", "/rooms/1", "/rooms/1/delete", "/tariffs", "/tariffs/1/delete"]) {
     await call("POST", path, { type_id: 1, number: "1", kind: "bloque" }, 403);
   }
+});
+
+test("wizard: crea gruppi, prezzi e nome insieme, senza sovrascrivere camere esistenti", async () => {
+  const { call } = await open();
+  const before = await call("GET", "/catalog");
+  const first = { name: "Suite", first: 501, count: 2, price: 6550, hours: 4, jacuzzi: true };
+  const other = { ...first, name: "Doble", first: 101 };
+  const save = (groups: unknown[], status = 200) => call("POST", "/settings/wizard", {hotel:"Hotel Azul", groups}, status);
+  await save([first, other], 409);
+  await save([{ ...first, price: 0 }], 400);
+  await save([{ ...first, count: 101 }], 400);
+  assert.deepEqual(await call("GET", "/catalog"), before);
+  assert.notEqual((await call("GET", "/me")).hotel, "Hotel Azul");
+  assert.equal((await save([first, {...other, first: 601}])).created, 4);
+  const after = await call("GET", "/catalog");
+  assert.equal(after.rooms.length, before.rooms.length + 4);
+  assert.equal((await call("GET", "/me")).hotel, "Hotel Azul");
+  const suite = after.types.find(t => t.name === "Suite");
+  assert.equal(suite.jacuzzi, true);
+  const tariff = after.tariffs.find(t => t.type_id === suite.id);
+  assert.equal(tariff.price_cents, 6550);
+  assert.equal(tariff.minutes, 240);
 });

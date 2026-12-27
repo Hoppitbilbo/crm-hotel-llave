@@ -16,8 +16,10 @@ export function onClick(root, handlers) {
   };
 }
 
+export const request = (...args) => (window.llaveDemo?.request ?? fetch)(...args);
+
 export async function api(method, path, body) {
-  const response = await fetch("/api" + path, {
+  const response = await request("/api" + path, {
     method,
     headers: body !== undefined ? { "content-type": "application/json" } : {},
     body: body !== undefined ? JSON.stringify(body) : undefined,

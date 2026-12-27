@@ -11,11 +11,19 @@
     "start": "node --disable-warning=ExperimentalWarning dist/server.mjs",
     "dev": "npm run build && npm start",
     "check": "tsc --noEmit",
-    "test": "node --test --experimental-strip-types --disable-warning=ExperimentalWarning tests/*.test.ts"
+    "test": "node --test --experimental-strip-types --disable-warning=ExperimentalWarning tests/*.test.ts",
+    "build:demo": "node showcase/build.mjs",
+    "test:demo": "npm run build:demo && node showcase/test.mjs"
   },
   "devDependencies": {
+    "@noble/hashes": "^2.5.1",
+    "@stablelib/constant-time": "^2.0.1",
     "@types/node": "^22.10.0",
+    "buffer": "^6.0.3",
     "esbuild": "^0.25.0",
+    "fflate": "^0.8.4",
+    "playwright": "^1.66.1",
+    "sql.js": "^1.14.1",
     "typescript": "^5.9.0"
   }
 }

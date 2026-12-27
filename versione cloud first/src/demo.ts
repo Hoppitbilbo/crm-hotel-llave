@@ -98,7 +98,7 @@ export function seedDemo(db: Db, secrets: DemoSecrets, features: Features) {
 }
 
 /** Due ristoranti vicini: gli anticuchos li fanno entrambi, a costi diversi. Telefoni inventati. */
-function seedMenu(db: Db) {
+export function seedMenu(db: Db) {
   const [rosita, chifa] = [["Anticuchos Doña Rosita", "51900000001"], ["Chifa Los Olivos", "51900000002"]]
     .map(([name, phone]) => db.insert("INSERT INTO providers(name,phone,address) VALUES(?,?,?)", name, phone, "Frente al hotel"));
   const dish = (name: string, category: string, price: number, details: string | null, offers: [provider: number, cost: number, orderText: string | null][]) => {
